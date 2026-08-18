@@ -96,7 +96,12 @@ const TODO_SELECT = `
   assignee:members!todos_assignee_member_id_fkey ( id, display_name )
 `;
 
-/** "To do" pas encore faits — visibles tant qu'ils ne sont pas cochés, sans notion de date. */
+/**
+ * "To do" pas encore faits — visibles tant qu'ils ne sont pas cochés, sans
+ * notion de date. Les communes (pour tout le monde, non assignées)
+ * viennent avant les personnelles, pour que chacun voie d'abord ce qui
+ * concerne le foyer avant ses propres rappels.
+ */
 export async function getOpenTodos(
   supabase: Client,
   householdId: string
@@ -109,7 +114,16 @@ export async function getOpenTodos(
     .order("created_at", { ascending: true });
 
   if (error) throw error;
-  return (data ?? []) as unknown as TodoWithRelations[];
+  const todos = (data ?? []) as unknown as TodoWithRelations[];
+
+  // Array.prototype.sort est stable (garanti depuis ES2019) : l'ordre par
+  // date de création à l'intérieur de chaque groupe (commune / personnelle)
+  // est donc conservé.
+  return [...todos].sort((a, b) => {
+    const aIsShared = a.assignee_member_id === null ? 0 : 1;
+    const bIsShared = b.assignee_member_id === null ? 0 : 1;
+    return aIsShared - bIsShared;
+  });
 }
 
 /** "To do" cochés dans une période — pour les afficher dans "Fait" (Aujourd'hui et Semaine). */

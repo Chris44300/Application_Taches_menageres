@@ -1,11 +1,20 @@
 import { createClient } from "@/lib/supabase/client";
 import { todayIso } from "@/lib/dates";
 
-export async function markTaskDone(taskId: string, completedByMemberId: string) {
+/**
+ * @param completedOn Jour où la tâche a réellement été faite (par défaut
+ * aujourd'hui). Permet de rattraper un oubli : "je l'ai faite hier mais
+ * j'ai zappé de cocher".
+ */
+export async function markTaskDone(
+  taskId: string,
+  completedByMemberId: string,
+  completedOn: string = todayIso()
+) {
   const supabase = createClient();
   const { error } = await supabase.rpc("complete_task", {
     p_task_id: taskId,
-    p_completed_on: todayIso(),
+    p_completed_on: completedOn,
     p_completed_by_member_id: completedByMemberId,
   });
   if (error) throw error;
