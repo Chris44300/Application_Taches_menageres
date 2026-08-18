@@ -240,6 +240,14 @@ export interface Database {
         };
         Returns: undefined;
       };
+      update_completion_date: {
+        Args: {
+          p_completion_id: string;
+          p_new_date: string;
+          p_today: string;
+        };
+        Returns: Database["public"]["Tables"]["tasks"]["Row"];
+      };
     };
   };
 }

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { addDays, compareIsoDates, formatFrenchWeekdayDate, startOfIsoWeek } from "@/lib/dates";
 import { formatMinutes, sumEstimatedMinutes } from "@/lib/format";
-import { undoTaskCompletion } from "@/lib/task-actions";
+import { undoTaskCompletion, updateCompletionDate } from "@/lib/task-actions";
 import { uncompleteTodo } from "@/lib/todo-actions";
 import { useHouseholdRealtime } from "@/lib/use-household-realtime";
 import type { TaskWithRelations, TodoWithRelations } from "@/lib/data";
@@ -123,6 +123,7 @@ export function WeekList({
                 categoryName: c.category_name_snapshot ?? "Sans catégorie",
                 completedByName: c.completed_by_name_snapshot,
                 undo: day === today ? () => undoTaskCompletion(c.task_id!) : undefined,
+                editDate: day === today ? (newDate) => updateCompletionDate(c.id, newDate) : undefined,
               })
             ),
             ...dayTodosDone.map(

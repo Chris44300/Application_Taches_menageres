@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { compareIsoDates } from "@/lib/dates";
 import { sumEstimatedMinutes } from "@/lib/format";
-import { undoTaskCompletion } from "@/lib/task-actions";
+import { undoTaskCompletion, updateCompletionDate } from "@/lib/task-actions";
 import { uncompleteTodo } from "@/lib/todo-actions";
 import { useHouseholdRealtime } from "@/lib/use-household-realtime";
 import type { TaskWithRelations, TodoWithRelations } from "@/lib/data";
@@ -77,6 +77,7 @@ export function TodayList({
         categoryName: c.category_name_snapshot ?? "Sans catégorie",
         completedByName: c.completed_by_name_snapshot,
         undo: () => undoTaskCompletion(c.task_id!),
+        editDate: (newDate) => updateCompletionDate(c.id, newDate),
       })
     ),
     ...todosDone.map(

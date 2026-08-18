@@ -1,20 +1,11 @@
 import { createClient } from "@/lib/supabase/client";
 import { todayIso } from "@/lib/dates";
 
-/**
- * @param completedOn Jour où la tâche a réellement été faite (par défaut
- * aujourd'hui). Permet de rattraper un oubli : "je l'ai faite hier mais
- * j'ai zappé de cocher".
- */
-export async function markTaskDone(
-  taskId: string,
-  completedByMemberId: string,
-  completedOn: string = todayIso()
-) {
+export async function markTaskDone(taskId: string, completedByMemberId: string) {
   const supabase = createClient();
   const { error } = await supabase.rpc("complete_task", {
     p_task_id: taskId,
-    p_completed_on: completedOn,
+    p_completed_on: todayIso(),
     p_completed_by_member_id: completedByMemberId,
   });
   if (error) throw error;
@@ -43,6 +34,22 @@ export async function undoTaskCompletion(taskId: string) {
   const supabase = createClient();
   const { error } = await supabase.rpc("undo_last_completion", {
     p_task_id: taskId,
+    p_today: todayIso(),
+  });
+  if (error) throw error;
+}
+
+/**
+ * Corrige la date réelle d'une complétion déjà enregistrée (ex. cochée
+ * aujourd'hui par erreur alors qu'elle a été faite hier). Ne fonctionne que
+ * sur la complétion la plus récente d'une tâche (voir garde-fou côté RPC),
+ * pour ne jamais dérégler une chaîne d'historique déjà consolidée.
+ */
+export async function updateCompletionDate(completionId: string, newDate: string) {
+  const supabase = createClient();
+  const { error } = await supabase.rpc("update_completion_date", {
+    p_completion_id: completionId,
+    p_new_date: newDate,
     p_today: todayIso(),
   });
   if (error) throw error;

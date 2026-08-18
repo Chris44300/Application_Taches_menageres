@@ -30,6 +30,10 @@ export function announceUndo(taskName: string) {
   dispatchFeedback({ emoji: "↩️", message: taskName, subtext: "Annulé" });
 }
 
+export function announceDateChanged(taskName: string, dayLabel: string) {
+  dispatchFeedback({ emoji: "🗓️", message: taskName, subtext: `Faite le ${dayLabel}` });
+}
+
 export function announceMove(taskName: string, dayLabel: string) {
   dispatchFeedback({ emoji: "📅", message: taskName, subtext: `Déplacée à ${dayLabel}` });
 }

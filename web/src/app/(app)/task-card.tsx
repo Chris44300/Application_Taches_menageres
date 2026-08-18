@@ -16,7 +16,7 @@ const GROUP_CLASS: Record<string, string> = {
   T: "bg-[#f2eefb] text-[#7c5cbf]",
 };
 
-type Panel = "none" | "snooze" | "move" | "complete-date";
+type Panel = "none" | "snooze" | "move";
 
 export function TaskCard({
   task,
@@ -44,7 +44,6 @@ export function TaskCard({
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>("none");
   const [customDays, setCustomDays] = useState("");
-  const [customCompletedDate, setCustomCompletedDate] = useState(todayIso());
   const [isBusy, setIsBusy] = useState(false);
   const [justCompleted, setJustCompleted] = useState(false);
   const group = frequencyGroup(task.recurrence_days);
@@ -53,13 +52,12 @@ export function TaskCard({
     setTimeout(() => router.refresh(), delay);
   }
 
-  async function handleDone(completedOn: string = todayIso()) {
-    setPanel("none");
+  async function handleDone() {
     setIsBusy(true);
     setJustCompleted(true);
     celebrateTaskCompletion(task.name);
     try {
-      await markTaskDone(task.id, currentMemberId, completedOn);
+      await markTaskDone(task.id, currentMemberId);
       refreshSoon();
     } catch {
       setJustCompleted(false);
@@ -193,37 +191,6 @@ export function TaskCard({
             </button>
           </form>
         </div>
-      ) : panel === "complete-date" ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleDone(customCompletedDate);
-          }}
-          className="flex gap-2"
-        >
-          <input
-            type="date"
-            max={todayIso()}
-            value={customCompletedDate}
-            onChange={(e) => setCustomCompletedDate(e.target.value)}
-            className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm"
-          />
-          <button
-            type="submit"
-            disabled={isBusy}
-            className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-          >
-            ✓ Fait
-          </button>
-          <button
-            type="button"
-            onClick={() => setPanel("none")}
-            className="rounded-xl px-3 text-sm text-muted"
-            aria-label="Annuler"
-          >
-            ✕
-          </button>
-        </form>
       ) : panel === "move" && moveTargets ? (
         <div className="flex flex-wrap gap-2">
           {moveTargets.map((t) => (
@@ -247,23 +214,11 @@ export function TaskCard({
       ) : (
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => handleDone()}
+            onClick={handleDone}
             disabled={isBusy}
             className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-sm transition active:scale-[0.98] disabled:opacity-60"
           >
             ✓ Fait
-          </button>
-          <button
-            onClick={() => {
-              setCustomCompletedDate(todayIso());
-              setPanel("complete-date");
-            }}
-            disabled={isBusy}
-            className="rounded-xl border border-border bg-background px-3 py-3 text-sm font-medium text-foreground active:scale-[0.98] disabled:opacity-60"
-            aria-label="Marquer fait à une autre date"
-            title="Marquer fait à une autre date"
-          >
-            🗓️
           </button>
           <button
             onClick={() => setPanel("snooze")}

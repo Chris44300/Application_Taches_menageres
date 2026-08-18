@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { announceUndo } from "@/lib/celebrate";
+import { announceDateChanged, announceUndo } from "@/lib/celebrate";
+import { formatFrenchWeekdayDate, todayIso } from "@/lib/dates";
 
 export interface DoneItem {
   id: string;
@@ -13,10 +14,20 @@ export interface DoneItem {
   isTodo?: boolean;
   /** Fourni uniquement pour la complétion du jour même. */
   undo?: () => Promise<void>;
+  /**
+   * Fourni uniquement pour la complétion du jour même d'une tâche
+   * récurrente (pas pour les "To do") : corrige la date réelle, ex. cochée
+   * aujourd'hui par erreur alors qu'elle avait été faite hier.
+   */
+  editDate?: (newDate: string) => Promise<void>;
 }
+
+type Mode = "view" | "edit-date";
 
 export function DoneCard({ item }: { item: DoneItem }) {
   const router = useRouter();
+  const [mode, setMode] = useState<Mode>("view");
+  const [newDate, setNewDate] = useState(todayIso());
   const [isBusy, setIsBusy] = useState(false);
 
   async function handleUndo() {
@@ -32,9 +43,21 @@ export function DoneCard({ item }: { item: DoneItem }) {
     }
   }
 
-  const badgeClass = item.isTodo
-    ? "bg-todo-soft text-todo"
-    : "bg-success/15 text-success";
+  async function handleEditDate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!item.editDate) return;
+    setIsBusy(true);
+    try {
+      await item.editDate(newDate);
+      announceDateChanged(item.taskName, formatFrenchWeekdayDate(newDate));
+      setMode("view");
+      router.refresh();
+    } catch {
+      setIsBusy(false);
+    }
+  }
+
+  const badgeClass = item.isTodo ? "bg-todo-soft text-todo" : "bg-success/15 text-success";
 
   return (
     <div className="rounded-2xl border border-success/30 bg-success-soft p-4 opacity-90">
@@ -55,14 +78,57 @@ export function DoneCard({ item }: { item: DoneItem }) {
         </span>
       </div>
 
-      {item.undo && (
-        <button
-          onClick={handleUndo}
-          disabled={isBusy}
-          className="mt-2 text-xs font-medium text-muted underline decoration-dotted disabled:opacity-60"
-        >
-          ↩ Annuler
-        </button>
+      {mode === "edit-date" ? (
+        <form onSubmit={handleEditDate} className="mt-2 flex gap-2">
+          <input
+            type="date"
+            max={todayIso()}
+            value={newDate}
+            onChange={(e) => setNewDate(e.target.value)}
+            className="flex-1 rounded-lg border border-border bg-surface px-2 py-1.5 text-xs"
+          />
+          <button
+            type="submit"
+            disabled={isBusy}
+            className="rounded-lg bg-success px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+          >
+            OK
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("view")}
+            className="rounded-lg px-2 text-xs text-muted"
+            aria-label="Annuler"
+          >
+            ✕
+          </button>
+        </form>
+      ) : (
+        (item.undo || item.editDate) && (
+          <div className="mt-2 flex gap-3">
+            {item.undo && (
+              <button
+                onClick={handleUndo}
+                disabled={isBusy}
+                className="text-xs font-medium text-muted underline decoration-dotted disabled:opacity-60"
+              >
+                ↩ Annuler
+              </button>
+            )}
+            {item.editDate && (
+              <button
+                onClick={() => {
+                  setNewDate(todayIso());
+                  setMode("edit-date");
+                }}
+                disabled={isBusy}
+                className="text-xs font-medium text-muted underline decoration-dotted disabled:opacity-60"
+              >
+                🗓️ Changer la date
+              </button>
+            )}
+          </div>
+        )
       )}
     </div>
   );
