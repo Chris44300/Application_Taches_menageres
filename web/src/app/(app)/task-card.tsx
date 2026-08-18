@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { categoryIcon } from "@/lib/category-icons";
+import { celebrateTaskCompletion } from "@/lib/celebrate";
 import { frequencyGroup } from "@/lib/recurrence";
 import { markTaskDone, moveTaskTo, snoozeTaskBy } from "@/lib/task-actions";
 import type { TaskWithRelations } from "@/lib/data";
@@ -25,12 +27,15 @@ export function TaskCard({
   task,
   currentMemberId,
   dueLabel,
+  urgent = false,
   moveTargets,
 }: {
   task: TaskWithRelations;
   currentMemberId: string;
   /** Ex. "En retard depuis 3 jours" — laissé au composant parent pour rester contextuel. */
   dueLabel?: string;
+  /** Mise en avant renforcée pour une tâche oubliée depuis longtemps. */
+  urgent?: boolean;
   /** Si fourni (vue Semaine), propose de déplacer la tâche vers un de ces jours. */
   moveTargets?: { iso: string; label: string }[];
 }) {
@@ -41,13 +46,14 @@ export function TaskCard({
   const [justCompleted, setJustCompleted] = useState(false);
   const group = frequencyGroup(task.recurrence_days);
 
-  function refreshSoon(delay = 400) {
+  function refreshSoon(delay = 500) {
     setTimeout(() => router.refresh(), delay);
   }
 
   async function handleDone() {
     setIsBusy(true);
     setJustCompleted(true);
+    celebrateTaskCompletion(task.name);
     try {
       await markTaskDone(task.id, currentMemberId);
       refreshSoon();
@@ -82,17 +88,20 @@ export function TaskCard({
 
   return (
     <div
-      className={`rounded-2xl border p-4 shadow-sm transition-all duration-300 ${
+      className={`rounded-2xl border p-4 shadow-card transition-all duration-300 ${
         justCompleted
           ? "scale-[0.97] border-success bg-success-soft opacity-70"
-          : "border-border bg-surface"
+          : urgent
+            ? "border-urgent/40 bg-urgent-soft/40"
+            : "border-border bg-surface"
       }`}
     >
       <div className="mb-2 flex items-start justify-between gap-2">
         <div>
           <span
-            className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${GROUP_CLASS[group]}`}
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${GROUP_CLASS[group]}`}
           >
+            <span aria-hidden>{categoryIcon(task.category?.name)}</span>
             {task.category?.name ?? "Sans catégorie"} · {GROUP_LABEL[group]}
             {task.estimated_minutes ? ` · ⏱ ${task.estimated_minutes} min` : ""}
           </span>
@@ -106,7 +115,14 @@ export function TaskCard({
               />
             </p>
           )}
-          {dueLabel && <p className="mt-0.5 text-xs text-warning">{dueLabel}</p>}
+          {dueLabel && (
+            <p
+              className={`mt-0.5 text-xs font-medium ${urgent ? "text-urgent" : "text-warning"}`}
+            >
+              {urgent ? "⚠️ " : ""}
+              {dueLabel}
+            </p>
+          )}
         </div>
         {justCompleted && (
           <span className="text-2xl" aria-hidden>
@@ -185,7 +201,7 @@ export function TaskCard({
           <button
             onClick={handleDone}
             disabled={isBusy}
-            className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-sm active:scale-[0.98] disabled:opacity-60"
+            className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-sm transition active:scale-[0.98] disabled:opacity-60"
           >
             ✓ Fait
           </button>

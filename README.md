@@ -11,6 +11,7 @@ et l'historique renforcé.
 - [Comment ça marche](#comment-ça-marche)
 - [Structure du dossier](#structure-du-dossier)
 - [Mise en route (à faire une fois)](#mise-en-route-à-faire-une-fois)
+- [Notifications push (optionnel)](#notifications-push-optionnel)
 - [Utilisation au quotidien](#utilisation-au-quotidien)
 - [Modèle de données](#modèle-de-données)
 - [Hypothèses documentées](#hypothèses-documentées)
@@ -36,21 +37,31 @@ un usage à 2-3 personnes.
 ```
 reference/        Le fichier Excel d'origine (conservé pour mémoire, plus utilisé au quotidien)
 supabase/
-  schema.sql            Le script qui crée toute la base de données (tables, sécurité, règles)
-  import_data.sql        Généré une fois : les tâches de l'Excel prêtes à importer
+  schema.sql                          Crée toute la base de données (tables, sécurité, règles)
+  migration_002_temps_et_deplacement.sql   Temps estimé, compteur de reports, déplacement de tâche
+  migration_003_notifications.sql          Table des abonnements aux notifications push
+  import_data.sql                     Généré une fois : les tâches de l'Excel prêtes à importer
 scripts/
   generate_import_sql.py  Génère supabase/import_data.sql depuis le fichier Excel
 web/               L'application Next.js
+  vercel.json              Planifie l'envoi quotidien des notifications (Vercel Cron)
   src/lib/recurrence.ts    Le moteur qui calcule les prochaines échéances (avec tests)
   src/lib/supabase/        Connexion à la base de données
   src/app/                 Les écrans de l'application
 ```
 
-Aucune clé privilégiée (service_role / secret) n'est utilisée nulle part
-dans ce projet : ni par l'application déployée (qui n'utilise que la clé
-publique `anon`, protégée par RLS), ni par l'import (qui génère du SQL en
-clair, exécuté avec votre propre compte Supabase). C'est un choix délibéré
-pour réduire au minimum ce qu'il y a à protéger.
+Les 3 fichiers `supabase/*.sql` s'exécutent une fois chacun, dans l'ordre
+(`schema.sql` puis les migrations), en collant leur contenu dans l'éditeur
+SQL Supabase — voir [Mise en route](#mise-en-route-à-faire-une-fois).
+
+Aucune clé privilégiée (service_role / secret) n'est utilisée par
+l'application elle-même (qui n'utilise que la clé publique `anon`, protégée
+par RLS) ni par l'import (qui génère du SQL en clair, exécuté avec votre
+propre compte Supabase). La seule exception volontaire est l'envoi
+quotidien des notifications (tâche automatique sans utilisateur connecté,
+qui doit donc lire tous les foyers) — voir [Notifications
+push](#notifications-push-optionnel), à activer seulement si vous le
+souhaitez.
 
 ## Mise en route (à faire une fois)
 
@@ -125,6 +136,35 @@ tout fonctionne avant de déployer.
   "Sur l'écran d'accueil".
 - **Android (Chrome)** : ouvrir le lien, menu ⋮, puis "Installer l'application".
 
+## Notifications push (optionnel)
+
+Un rappel chaque matin ("3 tâches aujourd'hui, ≈ 45 min. Bonne journée !")
+peut être activé depuis **Réglages > Notifications** sur chaque téléphone
+(nécessite d'avoir installé l'app sur l'écran d'accueil, surtout sur iPhone).
+
+Pour que l'envoi automatique du matin fonctionne, deux choses en plus des
+réglages habituels :
+
+1. Exécutez `supabase/migration_003_notifications.sql` (comme les
+   précédentes migrations).
+2. Dans Vercel, ajoutez 4 variables d'environnement supplémentaires — les 3
+   premières sont déjà dans votre `web/.env.local` local (générées
+   automatiquement, aucun compte externe requis) :
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
+   - `VAPID_PRIVATE_KEY`
+   - `VAPID_SUBJECT`
+   - `CRON_SECRET`
+   - `SUPABASE_SECRET_KEY` : celle-ci est la seule clé privilégiée de tout le
+     projet, nécessaire uniquement parce que l'envoi automatique tourne sans
+     personne connectée et doit donc lire tous les foyers pour savoir à qui
+     envoyer. Copiez-la directement depuis Supabase (Project Settings > API
+     > Secret keys) vers Vercel — jamais ailleurs.
+
+Le bouton "Envoyer une notification de test" dans Réglages, lui, fonctionne
+sans cette dernière clé (il n'agit que sur votre propre compte connecté) :
+c'est le moyen le plus rapide de vérifier que tout le reste est bien
+configuré avant d'attendre le lendemain matin.
+
 ## Utilisation au quotidien
 
 - **Aujourd'hui** : ce qui est dû aujourd'hui ou en retard. Gros boutons
@@ -176,6 +216,7 @@ Le détail des règles de récurrence (et leurs tests) est dans
 ## Idées pour plus tard (hors MVP)
 
 Volontairement non développées pour garder l'application simple à ce stade,
-mais faciles à ajouter si le besoin se confirme à l'usage : notifications de
-rappel, statistiques / répartition de charge, vue calendrier, photos et
-commentaires sur une tâche, mode hors-ligne complet.
+mais faciles à ajouter si le besoin se confirme à l'usage : vrai
+glisser-déposer sur la vue Semaine (si le déplacement par tap s'avère trop
+lent à l'usage), vue calendrier, photos et commentaires sur une tâche, mode
+hors-ligne complet.

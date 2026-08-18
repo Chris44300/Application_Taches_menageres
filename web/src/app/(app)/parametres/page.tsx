@@ -12,7 +12,8 @@ import {
   setTaskActive,
   updateTask,
 } from "./actions";
-import { ConfirmSubmitButton } from "./confirm-submit-button";
+import { ConfirmingButton, ConfirmingForm } from "./confirming-action";
+import { NotificationSettings } from "./notification-settings";
 
 export default async function ParametresPage() {
   const member = await requireCurrentMember();
@@ -50,6 +51,11 @@ export default async function ParametresPage() {
       </header>
 
       <section className="mb-8">
+        <h2 className="mb-3 text-lg font-semibold text-foreground">Notifications</h2>
+        <NotificationSettings />
+      </section>
+
+      <section className="mb-8">
         <h2 className="mb-3 text-lg font-semibold text-foreground">Personnes</h2>
         <div className="space-y-2">
           {allMembers.map((m) => (
@@ -63,16 +69,14 @@ export default async function ParametresPage() {
                 </p>
                 <p className="text-xs text-muted">{m.email ?? "sans email"}</p>
               </div>
-              <form action={setMemberActive.bind(null, m.id, !m.is_active)}>
-                <button
-                  type="submit"
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-                    m.is_active ? "bg-success-soft text-success" : "bg-border text-muted"
-                  }`}
-                >
-                  {m.is_active ? "Actif" : "Inactif"}
-                </button>
-              </form>
+              <ConfirmingButton
+                action={setMemberActive.bind(null, m.id, !m.is_active)}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium ${
+                  m.is_active ? "bg-success-soft text-success" : "bg-border text-muted"
+                }`}
+              >
+                {m.is_active ? "Actif" : "Inactif"}
+              </ConfirmingButton>
             </div>
           ))}
         </div>
@@ -81,7 +85,7 @@ export default async function ParametresPage() {
           <summary className="cursor-pointer text-sm font-medium text-primary">
             + Ajouter une personne
           </summary>
-          <form action={addMember} className="mt-3 space-y-2">
+          <ConfirmingForm action={addMember} className="mt-3 space-y-2">
             <input
               name="display_name"
               placeholder="Prénom"
@@ -100,7 +104,7 @@ export default async function ParametresPage() {
             >
               Ajouter
             </button>
-          </form>
+          </ConfirmingForm>
         </details>
       </section>
 
@@ -108,16 +112,15 @@ export default async function ParametresPage() {
         <h2 className="mb-3 text-lg font-semibold text-foreground">Catégories</h2>
         <div className="flex flex-wrap gap-2">
           {allCategories.map((c) => (
-            <form key={c.id} action={setCategoryActive.bind(null, c.id, !c.is_active)}>
-              <button
-                type="submit"
-                className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-                  c.is_active ? "bg-info-soft text-foreground" : "bg-border text-muted line-through"
-                }`}
-              >
-                {c.name}
-              </button>
-            </form>
+            <ConfirmingButton
+              key={c.id}
+              action={setCategoryActive.bind(null, c.id, !c.is_active)}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium ${
+                c.is_active ? "bg-info-soft text-foreground" : "bg-border text-muted line-through"
+              }`}
+            >
+              {c.name}
+            </ConfirmingButton>
           ))}
         </div>
 
@@ -125,7 +128,7 @@ export default async function ParametresPage() {
           <summary className="cursor-pointer text-sm font-medium text-primary">
             + Ajouter une catégorie
           </summary>
-          <form action={addCategory} className="mt-3 flex gap-2">
+          <ConfirmingForm action={addCategory} className="mt-3 flex gap-2">
             <input
               name="name"
               placeholder="Nom de la catégorie"
@@ -138,7 +141,7 @@ export default async function ParametresPage() {
             >
               Ajouter
             </button>
-          </form>
+          </ConfirmingForm>
         </details>
       </section>
 
@@ -162,9 +165,10 @@ export default async function ParametresPage() {
                 </span>
               </summary>
 
-              <form
+              <ConfirmingForm
                 action={updateTask.bind(null, task.id)}
                 className="mt-3 space-y-2 border-t border-border pt-3"
+                resetOnSuccess={false}
               >
                 <label className="block text-xs font-medium text-muted">Nom</label>
                 <input
@@ -252,25 +256,22 @@ export default async function ParametresPage() {
                 >
                   Enregistrer
                 </button>
-              </form>
+              </ConfirmingForm>
 
               <div className="mt-2 flex gap-2">
-                <form action={setTaskActive.bind(null, task.id, !task.is_active)} className="flex-1">
-                  <button
-                    type="submit"
-                    className="w-full rounded-lg border border-border py-2 text-xs font-medium text-foreground"
-                  >
-                    {task.is_active ? "Archiver" : "Réactiver"}
-                  </button>
-                </form>
-                <form action={deleteTaskPermanently.bind(null, task.id)} className="flex-1">
-                  <ConfirmSubmitButton
-                    message={`Supprimer définitivement "${task.name}" ? L'historique déjà enregistré sera conservé.`}
-                    className="w-full rounded-lg border border-warning/40 py-2 text-xs font-medium text-warning"
-                  >
-                    Supprimer
-                  </ConfirmSubmitButton>
-                </form>
+                <ConfirmingButton
+                  action={setTaskActive.bind(null, task.id, !task.is_active)}
+                  className="flex-1 rounded-lg border border-border py-2 text-xs font-medium text-foreground"
+                >
+                  {task.is_active ? "Archiver" : "Réactiver"}
+                </ConfirmingButton>
+                <ConfirmingButton
+                  action={deleteTaskPermanently.bind(null, task.id)}
+                  confirmMessage={`Supprimer définitivement "${task.name}" ? L'historique déjà enregistré sera conservé.`}
+                  className="flex-1 rounded-lg border border-warning/40 py-2 text-xs font-medium text-warning"
+                >
+                  Supprimer
+                </ConfirmingButton>
               </div>
             </details>
           ))}
@@ -280,7 +281,7 @@ export default async function ParametresPage() {
           <summary className="cursor-pointer text-sm font-medium text-primary">
             + Ajouter une tâche
           </summary>
-          <form action={addTask} className="mt-3 space-y-2">
+          <ConfirmingForm action={addTask} className="mt-3 space-y-2">
             <input
               name="name"
               placeholder="Nom de la tâche"
@@ -332,7 +333,7 @@ export default async function ParametresPage() {
             >
               Ajouter
             </button>
-          </form>
+          </ConfirmingForm>
         </details>
       </section>
     </div>

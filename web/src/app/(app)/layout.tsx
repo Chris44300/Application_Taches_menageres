@@ -1,5 +1,6 @@
 import { requireCurrentMember } from "@/lib/current-member";
 import { BottomNav } from "./bottom-nav";
+import { CelebrationOverlay } from "./celebration-overlay";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   // Vérifie qu'on a bien une personne authentifiée ET rattachée à un foyer
@@ -10,6 +11,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-screen flex-col">
       <div className="mx-auto w-full max-w-lg flex-1 pb-4">{children}</div>
       <BottomNav />
+      <CelebrationOverlay />
     </div>
   );
 }

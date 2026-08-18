@@ -1,5 +1,5 @@
 import { requireCurrentMember } from "@/lib/current-member";
-import { dedupeCompletionsByTask, getActiveTasks, getCompletionsBetween } from "@/lib/data";
+import { dedupeCompletionsByTask, getActiveTasks, getCompletionsBetween, getMembers } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { todayIso } from "@/lib/dates";
 import { isDue } from "@/lib/recurrence";
@@ -10,13 +10,15 @@ export default async function AujourdhuiPage() {
   const supabase = await createClient();
   const today = todayIso();
 
-  const [tasks, completionsToday] = await Promise.all([
+  const [tasks, completionsToday, members] = await Promise.all([
     getActiveTasks(supabase, member.householdId),
     getCompletionsBetween(supabase, member.householdId, today, today),
+    getMembers(supabase, member.householdId),
   ]);
 
   const dueTasks = tasks.filter((t) => isDue(t.next_due_date, today));
   const doneToday = dedupeCompletionsByTask(completionsToday);
+  const activeMembers = members.filter((m) => m.is_active);
 
   return (
     <div className="px-4 pt-6">
@@ -28,6 +30,7 @@ export default async function AujourdhuiPage() {
       <TodayList
         initialTasks={dueTasks}
         doneToday={doneToday}
+        members={activeMembers}
         householdId={member.householdId}
         currentMemberId={member.id}
         today={today}

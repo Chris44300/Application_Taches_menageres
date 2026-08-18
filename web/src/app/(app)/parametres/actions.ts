@@ -160,3 +160,32 @@ export async function deleteTaskPermanently(taskId: string) {
   if (error) throw new Error(error.message);
   revalidateAppPages();
 }
+
+// ----------------------------- Notifications push -----------------------------
+
+export async function savePushSubscription(subscription: {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}) {
+  const member = await requireCurrentMember();
+  const supabase = await createClient();
+  const { error } = await supabase.from("push_subscriptions").upsert(
+    {
+      household_id: member.householdId,
+      member_id: member.id,
+      endpoint: subscription.endpoint,
+      p256dh: subscription.p256dh,
+      auth: subscription.auth,
+    },
+    { onConflict: "endpoint" }
+  );
+  if (error) throw new Error(error.message);
+}
+
+export async function removePushSubscription(endpoint: string) {
+  await requireCurrentMember();
+  const supabase = await createClient();
+  const { error } = await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  if (error) throw new Error(error.message);
+}

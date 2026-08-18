@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireCurrentMember } from "@/lib/current-member";
-import { dedupeCompletionsByTask, getActiveTasks, getCompletionsByDueDateBetween } from "@/lib/data";
+import { dedupeCompletionsByTask, getActiveTasks, getCompletionsByDueDateBetween, getMembers } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, formatFrenchWeekdayDate, formatFrenchWeekdayShort, startOfIsoWeek, todayIso } from "@/lib/dates";
 import { WeekList } from "./week-list";
@@ -15,9 +15,10 @@ export default async function SemainePage({ searchParams }: PageProps<"/semaine"
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const weekEnd = days[6];
 
-  const [tasks, doneInWeek] = await Promise.all([
+  const [tasks, doneInWeek, members] = await Promise.all([
     getActiveTasks(supabase, member.householdId),
     getCompletionsByDueDateBetween(supabase, member.householdId, weekStart, weekEnd),
+    getMembers(supabase, member.householdId),
   ]);
 
   const tasksByDay: Record<string, typeof tasks> = {};
@@ -68,6 +69,7 @@ export default async function SemainePage({ searchParams }: PageProps<"/semaine"
         tasksByDay={tasksByDay}
         doneByDay={doneByDay}
         moveTargets={moveTargets}
+        members={members.filter((m) => m.is_active)}
         householdId={member.householdId}
         currentMemberId={member.id}
         today={todayIso()}

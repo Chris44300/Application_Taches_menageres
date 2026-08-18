@@ -1,15 +1,19 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { compareIsoDates } from "@/lib/dates";
 import { sumEstimatedMinutes } from "@/lib/format";
 import { useHouseholdRealtime } from "@/lib/use-household-realtime";
 import type { TaskWithRelations } from "@/lib/data";
 import type { Database } from "@/lib/supabase/database.types";
 import { DoneCard } from "./done-card";
+import { PersonFilter, type FilterableMember } from "./person-filter";
 import { ProgressHeader } from "./progress-header";
 import { TaskCard } from "./task-card";
 
 type Completion = Database["public"]["Tables"]["completions"]["Row"];
+
+const URGENT_AFTER_DAYS = 4;
 
 function daysLate(dueDate: string, today: string): number {
   const ms = new Date(today).getTime() - new Date(dueDate).getTime();
@@ -19,21 +23,40 @@ function daysLate(dueDate: string, today: string): number {
 export function TodayList({
   initialTasks,
   doneToday,
+  members,
   householdId,
   currentMemberId,
   today,
 }: {
   initialTasks: TaskWithRelations[];
   doneToday: Completion[];
+  members: FilterableMember[];
   householdId: string;
   currentMemberId: string;
   today: string;
 }) {
   useHouseholdRealtime(householdId);
+  const [selectedMember, setSelectedMember] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
 
-  const overdue = initialTasks.filter((t) => compareIsoDates(t.next_due_date, today) < 0);
-  const dueToday = initialTasks.filter((t) => compareIsoDates(t.next_due_date, today) === 0);
-  const pendingMinutes = sumEstimatedMinutes(initialTasks);
+  const tasks = useMemo(
+    () =>
+      selectedMember
+        ? initialTasks.filter((t) => t.assignee_member_id === selectedMember)
+        : initialTasks,
+    [initialTasks, selectedMember]
+  );
+  const done = useMemo(
+    () =>
+      selectedMember
+        ? doneToday.filter((c) => c.assigned_to_member_id === selectedMember)
+        : doneToday,
+    [doneToday, selectedMember]
+  );
+
+  const overdue = tasks.filter((t) => compareIsoDates(t.next_due_date, today) < 0);
+  const dueToday = tasks.filter((t) => compareIsoDates(t.next_due_date, today) === 0);
+  const pendingMinutes = sumEstimatedMinutes(tasks);
 
   if (initialTasks.length === 0 && doneToday.length === 0) {
     return (
@@ -47,9 +70,11 @@ export function TodayList({
 
   return (
     <div className="space-y-6">
+      <PersonFilter members={members} selected={selectedMember} onChange={setSelectedMember} />
+
       <ProgressHeader
-        doneCount={doneToday.length}
-        pendingCount={initialTasks.length}
+        doneCount={done.length}
+        pendingCount={tasks.length}
         pendingMinutes={pendingMinutes}
       />
 
@@ -59,14 +84,18 @@ export function TodayList({
             En retard ({overdue.length})
           </h2>
           <div className="space-y-3">
-            {overdue.map((task) => (
-              <TaskCard
-                key={task.id}
-                task={task}
-                currentMemberId={currentMemberId}
-                dueLabel={`En retard depuis ${daysLate(task.next_due_date, today)} j`}
-              />
-            ))}
+            {overdue.map((task) => {
+              const late = daysLate(task.next_due_date, today);
+              return (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  currentMemberId={currentMemberId}
+                  urgent={late >= URGENT_AFTER_DAYS}
+                  dueLabel={`En retard depuis ${late} j`}
+                />
+              );
+            })}
           </div>
         </section>
       )}
@@ -84,16 +113,22 @@ export function TodayList({
         </section>
       )}
 
-      {doneToday.length > 0 && (
+      {done.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-success">
-            Fait aujourd&apos;hui ({doneToday.length})
-          </h2>
-          <div className="space-y-3">
-            {doneToday.map((completion) => (
-              <DoneCard key={completion.id} completion={completion} />
-            ))}
-          </div>
+          <button
+            onClick={() => setShowDone((v) => !v)}
+            className="flex w-full items-center justify-between text-sm font-semibold text-success"
+          >
+            <span>Fait aujourd&apos;hui ({done.length})</span>
+            <span aria-hidden>{showDone ? "▲" : "▼"}</span>
+          </button>
+          {showDone && (
+            <div className="mt-2 space-y-3">
+              {done.map((completion) => (
+                <DoneCard key={completion.id} completion={completion} />
+              ))}
+            </div>
+          )}
         </section>
       )}
     </div>
