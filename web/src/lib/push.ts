@@ -36,6 +36,14 @@ export async function getExistingSubscription(): Promise<PushSubscription | null
 }
 
 export async function subscribeToPush(): Promise<PushSubscription> {
+  const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  if (!vapidPublicKey) {
+    throw new Error(
+      "Configuration incomplète côté serveur (NEXT_PUBLIC_VAPID_PUBLIC_KEY manquante). " +
+        "Vérifiez les variables d'environnement Vercel puis redéployez."
+    );
+  }
+
   const registration = await navigator.serviceWorker.ready;
   const permission = await Notification.requestPermission();
   if (permission !== "granted") {
@@ -43,9 +51,7 @@ export async function subscribeToPush(): Promise<PushSubscription> {
   }
   return registration.pushManager.subscribe({
     userVisibleOnly: true,
-    applicationServerKey: urlBase64ToUint8Array(
-      process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!
-    ) as BufferSource,
+    applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as BufferSource,
   });
 }
 
