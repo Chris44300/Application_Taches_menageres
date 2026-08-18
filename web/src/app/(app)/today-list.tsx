@@ -83,7 +83,7 @@ export function TodayList({
       (t): DoneItem => ({
         id: t.id,
         taskName: t.name,
-        categoryName: "To do",
+        categoryName: t.assignee ? `To do ${t.assignee.display_name}` : "To do",
         isTodo: true,
         completedByName: members.find((m) => m.id === t.completed_by_member_id)?.display_name ?? null,
         undo: () => uncompleteTodo(t.id),

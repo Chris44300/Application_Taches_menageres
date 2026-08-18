@@ -34,6 +34,14 @@ export function announceMove(taskName: string, dayLabel: string) {
   dispatchFeedback({ emoji: "📅", message: taskName, subtext: `Déplacée à ${dayLabel}` });
 }
 
+export function announceSnooze(taskName: string, days: number) {
+  dispatchFeedback({
+    emoji: "⏳",
+    message: taskName,
+    subtext: `Reportée de ${days} jour${days > 1 ? "s" : ""}`,
+  });
+}
+
 export function announceAdded(taskName: string, dayLabel: string) {
   dispatchFeedback({ emoji: "📌", message: taskName, subtext: `Ajoutée à ${dayLabel}` });
 }

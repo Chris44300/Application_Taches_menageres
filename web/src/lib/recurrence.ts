@@ -34,19 +34,19 @@ export function frequencyGroup(recurrenceDays: number): FrequencyGroup {
 }
 
 /**
- * Libellé humain pour une fréquence, ex. "tous les 10 j". Affiché à la place
- * des catégories H/M/T (Hebdo/Mensuel/Trimestriel) : ces catégories restent
- * utiles pour la couleur, mais leur nom est trompeur dès qu'une tâche ne
- * tombe pas exactement sur un cycle calendaire — une tâche "tous les 10
- * jours" n'a rien de "mensuel" pour qui la lit. Toujours exact, quel que
- * soit le nombre de jours, contrairement à un seuil fixe.
+ * Libellé humain pour une fréquence. Utilise les mots usuels (mensuelle,
+ * trimestrielle...) seulement pour les cycles ronds où ils sont exacts et
+ * donc jamais trompeurs ; pour tout le reste (ex. tous les 10 jours), garde
+ * le nombre de jours littéral plutôt qu'un seuil fixe qui classerait à tort
+ * "10 jours" dans la même case que "28 jours".
  */
 export function formatRecurrenceLabel(recurrenceDays: number): string {
   if (recurrenceDays === 1) return "chaque jour";
   if (recurrenceDays === 7) return "chaque semaine";
-  if (recurrenceDays % 7 === 0 && recurrenceDays <= 28) {
-    return `toutes les ${recurrenceDays / 7} semaines`;
-  }
+  if (recurrenceDays === 14) return "toutes les 2 semaines";
+  if (recurrenceDays === 21) return "toutes les 3 semaines";
+  if (recurrenceDays === 28) return "mensuelle";
+  if (recurrenceDays === 84) return "trimestrielle";
   return `tous les ${recurrenceDays} j`;
 }
 

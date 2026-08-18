@@ -212,11 +212,12 @@ describe("formatRecurrenceLabel — jamais trompeur, contrairement à H/M/T", ()
     [7, "chaque semaine"],
     [14, "toutes les 2 semaines"],
     [21, "toutes les 3 semaines"],
-    [28, "toutes les 4 semaines"],
-    // Le cas qui motive ce correctif : 10 jours n'est "mensuel" pour personne.
+    [28, "mensuelle"],
+    [84, "trimestrielle"],
+    // Le cas qui motive ce correctif : 10 jours n'est "mensuel" pour personne,
+    // contrairement à 28 (mensuelle, ci-dessus) qui lui l'est vraiment.
     [10, "tous les 10 j"],
     [5, "tous les 5 j"],
-    [84, "tous les 84 j"],
   ] as const)("formatRecurrenceLabel(%i) === %s", (days, expected) => {
     expect(formatRecurrenceLabel(days)).toBe(expected);
   });

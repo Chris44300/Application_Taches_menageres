@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { categoryIcon } from "@/lib/category-icons";
-import { announceMove, celebrateTaskCompletion } from "@/lib/celebrate";
+import { announceAdded, announceMove, announceSnooze, celebrateTaskCompletion } from "@/lib/celebrate";
+import { todayIso } from "@/lib/dates";
 import { formatRecurrenceLabel, frequencyGroup } from "@/lib/recurrence";
 import { markTaskDone, moveTaskTo, snoozeTaskBy } from "@/lib/task-actions";
 import type { TaskWithRelations } from "@/lib/data";
@@ -23,6 +24,7 @@ export function TaskCard({
   dueLabel,
   urgent = false,
   moveTargets,
+  showPullToCurrentWeek = false,
 }: {
   task: TaskWithRelations;
   currentMemberId: string;
@@ -32,6 +34,12 @@ export function TaskCard({
   urgent?: boolean;
   /** Si fourni (vue Semaine), propose de déplacer la tâche vers un de ces jours. */
   moveTargets?: { iso: string; label: string }[];
+  /**
+   * Propose une 4e action "Avancer à cette semaine" — pour une tâche prévue
+   * plus tard (ex. dans 2 semaines) qu'on veut faire dès maintenant plutôt
+   * que d'attendre son cycle normal, en construisant sa semaine à l'avance.
+   */
+  showPullToCurrentWeek?: boolean;
 }) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>("none");
@@ -63,6 +71,7 @@ export function TaskCard({
     setIsBusy(true);
     try {
       await snoozeTaskBy(task.id, days);
+      announceSnooze(task.name, days);
       router.refresh();
     } finally {
       setIsBusy(false);
@@ -75,6 +84,17 @@ export function TaskCard({
     try {
       await moveTaskTo(task.id, dateIso);
       announceMove(task.name, dayLabel);
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handlePullToCurrentWeek() {
+    setIsBusy(true);
+    try {
+      await moveTaskTo(task.id, todayIso());
+      announceAdded(task.name, "aujourd'hui");
       router.refresh();
     } finally {
       setIsBusy(false);
@@ -192,7 +212,7 @@ export function TaskCard({
           </button>
         </div>
       ) : (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={handleDone}
             disabled={isBusy}
@@ -216,6 +236,15 @@ export function TaskCard({
               title="Déplacer à un autre jour"
             >
               📅
+            </button>
+          )}
+          {showPullToCurrentWeek && (
+            <button
+              onClick={handlePullToCurrentWeek}
+              disabled={isBusy}
+              className="w-full rounded-xl border border-dashed border-primary/50 bg-primary/5 py-2.5 text-xs font-medium text-primary active:scale-[0.98] disabled:opacity-60"
+            >
+              📌 Avancer à cette semaine
             </button>
           )}
         </div>

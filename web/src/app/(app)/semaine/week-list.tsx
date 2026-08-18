@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatFrenchWeekdayDate } from "@/lib/dates";
+import { addDays, compareIsoDates, formatFrenchWeekdayDate, startOfIsoWeek } from "@/lib/dates";
 import { formatMinutes, sumEstimatedMinutes } from "@/lib/format";
 import { undoTaskCompletion } from "@/lib/task-actions";
 import { uncompleteTodo } from "@/lib/todo-actions";
@@ -16,6 +16,10 @@ import { TodoSection } from "../todo-section";
 
 type Completion = Database["public"]["Tables"]["completions"]["Row"];
 type Occurrence = { task: TaskWithRelations; isReal: boolean };
+
+function todoDoneLabel(todo: TodoWithRelations): string {
+  return todo.assignee ? `To do ${todo.assignee.display_name}` : "To do";
+}
 
 export function WeekList({
   days,
@@ -44,6 +48,11 @@ export function WeekList({
   // Par défaut, chacun voit ses propres tâches (+ celles partagées, non
   // assignées) plutôt que tout le foyer — "Tous" reste un choix explicite.
   const [selectedMember, setSelectedMember] = useState<string | null>(currentMemberId);
+
+  // Fin de la semaine calendaire EN COURS (celle d'aujourd'hui), indépendante
+  // de la semaine actuellement parcourue — sert à savoir si une tâche
+  // affichée est "au-delà de cette semaine" et peut donc être avancée.
+  const currentWeekEnd = useMemo(() => addDays(startOfIsoWeek(today), 6), [today]);
 
   const filteredOccurrencesByDay = useMemo(() => {
     const result: Record<string, Occurrence[]> = {};
@@ -119,7 +128,7 @@ export function WeekList({
               (t): DoneItem => ({
                 id: t.id,
                 taskName: t.name,
-                categoryName: "To do",
+                categoryName: todoDoneLabel(t),
                 isTodo: true,
                 completedByName:
                   members.find((m) => m.id === t.completed_by_member_id)?.display_name ?? null,
@@ -151,13 +160,14 @@ export function WeekList({
                       task={task}
                       currentMemberId={currentMemberId}
                       moveTargets={targetsExcludingThisDay}
+                      showPullToCurrentWeek={compareIsoDates(task.next_due_date, currentWeekEnd) > 0}
                     />
                   ))}
                   {doneItems.map((item) => (
                     <DoneCard key={item.id} item={item} />
                   ))}
                   {previewTasks.map((task) => (
-                    <PreviewOccurrenceCard key={task.id} task={task} date={day} dayLabel={dayLabel} />
+                    <PreviewOccurrenceCard key={task.id} task={task} />
                   ))}
                 </div>
               )}
