@@ -16,9 +16,9 @@ const GROUP_LABEL: Record<string, string> = {
 };
 
 const GROUP_CLASS: Record<string, string> = {
-  H: "bg-info-soft text-foreground",
-  M: "bg-warning-soft text-warning",
-  T: "bg-[#f1eafb] text-[#6b4fa0]",
+  H: "bg-info-soft text-[#2563a8]",
+  M: "bg-[#eaf7f2] text-[#2f8f74]",
+  T: "bg-[#f2eefb] text-[#7c5cbf]",
 };
 
 type Panel = "none" | "snooze" | "move";

@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Organisateur de tâches ménagères pour la maison",
     start_url: "/",
     display: "standalone",
-    background_color: "#fffaf4",
-    theme_color: "#e06a3e",
+    background_color: "#f5f8fc",
+    theme_color: "#4f8fe0",
     lang: "fr",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
