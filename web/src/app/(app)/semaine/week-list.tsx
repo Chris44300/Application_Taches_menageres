@@ -8,6 +8,7 @@ import { uncompleteTodo } from "@/lib/todo-actions";
 import { useHouseholdRealtime } from "@/lib/use-household-realtime";
 import type { TaskWithRelations, TodoWithRelations } from "@/lib/data";
 import type { Database } from "@/lib/supabase/database.types";
+import { CollapsibleSection } from "../collapsible-section";
 import { DoneCard, type DoneItem } from "../done-card";
 import { matchesMemberFilter, PersonFilter, type FilterableMember } from "../person-filter";
 import { PreviewOccurrenceCard } from "../preview-occurrence-card";
@@ -163,9 +164,17 @@ export function WeekList({
                       showPullToCurrentWeek={compareIsoDates(task.next_due_date, currentWeekEnd) > 0}
                     />
                   ))}
-                  {doneItems.map((item) => (
-                    <DoneCard key={item.id} item={item} />
-                  ))}
+
+                  <CollapsibleSection
+                    title="Faites"
+                    count={doneItems.length}
+                    colorClass="text-success"
+                  >
+                    {doneItems.map((item) => (
+                      <DoneCard key={item.id} item={item} />
+                    ))}
+                  </CollapsibleSection>
+
                   {previewTasks.map((task) => (
                     <PreviewOccurrenceCard key={task.id} task={task} />
                   ))}

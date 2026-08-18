@@ -41,7 +41,7 @@ export function DoneCard({ item }: { item: DoneItem }) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${badgeClass}`}>
-            {item.isTodo ? "To do" : item.categoryName}
+            {item.categoryName}
           </span>
           <h3 className="mt-1.5 text-base font-semibold text-foreground line-through decoration-success/60">
             {item.taskName}
