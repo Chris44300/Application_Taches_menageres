@@ -1,0 +1,317 @@
+import { requireCurrentMember } from "@/lib/current-member";
+import { createClient } from "@/lib/supabase/server";
+import type { TaskWithRelations } from "@/lib/data";
+import {
+  addCategory,
+  addMember,
+  addTask,
+  deleteTaskPermanently,
+  setCategoryActive,
+  setMemberActive,
+  setTaskActive,
+  updateTask,
+} from "./actions";
+import { ConfirmSubmitButton } from "./confirm-submit-button";
+
+export default async function ParametresPage() {
+  const member = await requireCurrentMember();
+  const supabase = await createClient();
+
+  const [{ data: members }, { data: categories }, { data: tasks }] = await Promise.all([
+    supabase
+      .from("members")
+      .select("*")
+      .eq("household_id", member.householdId)
+      .order("display_name"),
+    supabase
+      .from("categories")
+      .select("*")
+      .eq("household_id", member.householdId)
+      .order("name"),
+    supabase
+      .from("tasks")
+      .select(
+        "*, category:categories ( id, name ), assignee:members!tasks_assignee_member_id_fkey ( id, display_name )"
+      )
+      .eq("household_id", member.householdId)
+      .order("name"),
+  ]);
+
+  const allMembers = members ?? [];
+  const allCategories = categories ?? [];
+  const allTasks = (tasks ?? []) as unknown as TaskWithRelations[];
+
+  return (
+    <div className="px-4 pt-6 pb-10">
+      <header className="mb-6">
+        <h1 className="text-2xl font-bold text-foreground">Réglages</h1>
+        <p className="text-sm text-muted">Personnes, catégories et tâches du foyer</p>
+      </header>
+
+      <section className="mb-8">
+        <h2 className="mb-3 text-lg font-semibold text-foreground">Personnes</h2>
+        <div className="space-y-2">
+          {allMembers.map((m) => (
+            <div
+              key={m.id}
+              className="flex items-center justify-between rounded-xl border border-border bg-surface px-4 py-3"
+            >
+              <div>
+                <p className="font-medium text-foreground">{m.display_name}</p>
+                <p className="text-xs text-muted">{m.email ?? "sans email"}</p>
+              </div>
+              <form action={setMemberActive.bind(null, m.id, !m.is_active)}>
+                <button
+                  type="submit"
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium ${
+                    m.is_active ? "bg-success-soft text-success" : "bg-border text-muted"
+                  }`}
+                >
+                  {m.is_active ? "Actif" : "Inactif"}
+                </button>
+              </form>
+            </div>
+          ))}
+        </div>
+
+        <details className="mt-3 rounded-xl border border-dashed border-border p-3">
+          <summary className="cursor-pointer text-sm font-medium text-primary">
+            + Ajouter une personne
+          </summary>
+          <form action={addMember} className="mt-3 space-y-2">
+            <input
+              name="display_name"
+              placeholder="Prénom"
+              required
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+            />
+            <input
+              name="email"
+              type="email"
+              placeholder="Email (pour la connexion)"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+            />
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground"
+            >
+              Ajouter
+            </button>
+          </form>
+        </details>
+      </section>
+
+      <section className="mb-8">
+        <h2 className="mb-3 text-lg font-semibold text-foreground">Catégories</h2>
+        <div className="flex flex-wrap gap-2">
+          {allCategories.map((c) => (
+            <form key={c.id} action={setCategoryActive.bind(null, c.id, !c.is_active)}>
+              <button
+                type="submit"
+                className={`rounded-full px-3 py-1.5 text-xs font-medium ${
+                  c.is_active ? "bg-info-soft text-foreground" : "bg-border text-muted line-through"
+                }`}
+              >
+                {c.name}
+              </button>
+            </form>
+          ))}
+        </div>
+
+        <details className="mt-3 rounded-xl border border-dashed border-border p-3">
+          <summary className="cursor-pointer text-sm font-medium text-primary">
+            + Ajouter une catégorie
+          </summary>
+          <form action={addCategory} className="mt-3 flex gap-2">
+            <input
+              name="name"
+              placeholder="Nom de la catégorie"
+              required
+              className="flex-1 rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+            >
+              Ajouter
+            </button>
+          </form>
+        </details>
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-lg font-semibold text-foreground">Tâches</h2>
+        <div className="space-y-2">
+          {allTasks.map((task) => (
+            <details
+              key={task.id}
+              className={`rounded-xl border border-border bg-surface px-4 py-3 ${
+                task.is_active ? "" : "opacity-60"
+              }`}
+            >
+              <summary className="cursor-pointer">
+                <span className="font-medium text-foreground">{task.name}</span>
+                <span className="ml-2 text-xs text-muted">
+                  {task.category?.name ?? "Sans catégorie"} · tous les {task.recurrence_days} j
+                  {task.assignee && ` · ${task.assignee.display_name}`}
+                  {!task.is_active && " · archivée"}
+                </span>
+              </summary>
+
+              <form
+                action={updateTask.bind(null, task.id)}
+                className="mt-3 space-y-2 border-t border-border pt-3"
+              >
+                <label className="block text-xs font-medium text-muted">Nom</label>
+                <input
+                  name="name"
+                  defaultValue={task.name}
+                  required
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                />
+
+                <label className="block text-xs font-medium text-muted">Catégorie</label>
+                <select
+                  name="category_id"
+                  defaultValue={task.category_id ?? ""}
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                >
+                  <option value="">Sans catégorie</option>
+                  {allCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+
+                <label className="block text-xs font-medium text-muted">
+                  Fréquence (tous les combien de jours)
+                </label>
+                <input
+                  name="recurrence_days"
+                  type="number"
+                  min={1}
+                  defaultValue={task.recurrence_days}
+                  required
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                />
+
+                <label className="block text-xs font-medium text-muted">
+                  Assigné à (facultatif)
+                </label>
+                <select
+                  name="assignee_member_id"
+                  defaultValue={task.assignee_member_id ?? ""}
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                >
+                  <option value="">Personne</option>
+                  {allMembers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.display_name}
+                    </option>
+                  ))}
+                </select>
+
+                <label className="block text-xs font-medium text-muted">
+                  Forcer la prochaine date (facultatif)
+                </label>
+                <input
+                  name="forced_next_date"
+                  type="date"
+                  defaultValue={task.snoozed_until ?? ""}
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                />
+
+                <label className="block text-xs font-medium text-muted">Notes</label>
+                <textarea
+                  name="notes"
+                  defaultValue={task.notes ?? ""}
+                  rows={2}
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                />
+
+                <button
+                  type="submit"
+                  className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground"
+                >
+                  Enregistrer
+                </button>
+              </form>
+
+              <div className="mt-2 flex gap-2">
+                <form action={setTaskActive.bind(null, task.id, !task.is_active)} className="flex-1">
+                  <button
+                    type="submit"
+                    className="w-full rounded-lg border border-border py-2 text-xs font-medium text-foreground"
+                  >
+                    {task.is_active ? "Archiver" : "Réactiver"}
+                  </button>
+                </form>
+                <form action={deleteTaskPermanently.bind(null, task.id)} className="flex-1">
+                  <ConfirmSubmitButton
+                    message={`Supprimer définitivement "${task.name}" ? L'historique déjà enregistré sera conservé.`}
+                    className="w-full rounded-lg border border-warning/40 py-2 text-xs font-medium text-warning"
+                  >
+                    Supprimer
+                  </ConfirmSubmitButton>
+                </form>
+              </div>
+            </details>
+          ))}
+        </div>
+
+        <details className="mt-3 rounded-xl border border-dashed border-border p-3">
+          <summary className="cursor-pointer text-sm font-medium text-primary">
+            + Ajouter une tâche
+          </summary>
+          <form action={addTask} className="mt-3 space-y-2">
+            <input
+              name="name"
+              placeholder="Nom de la tâche"
+              required
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+            />
+            <select
+              name="category_id"
+              defaultValue=""
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+            >
+              <option value="">Sans catégorie</option>
+              {allCategories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <input
+              name="recurrence_days"
+              type="number"
+              min={1}
+              placeholder="Fréquence en jours (ex. 7)"
+              required
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+            />
+            <select
+              name="assignee_member_id"
+              defaultValue=""
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+            >
+              <option value="">Personne</option>
+              {allMembers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.display_name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground"
+            >
+              Ajouter
+            </button>
+          </form>
+        </details>
+      </section>
+    </div>
+  );
+}
