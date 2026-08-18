@@ -67,3 +67,60 @@ export async function getCompletions(
   if (error) throw error;
   return data ?? [];
 }
+
+/** Complétions dont la date de réalisation tombe entre deux dates (incluses). */
+export async function getCompletionsBetween(
+  supabase: Client,
+  householdId: string,
+  startIso: string,
+  endIso: string
+) {
+  const { data, error } = await supabase
+    .from("completions")
+    .select("*")
+    .eq("household_id", householdId)
+    .gte("completed_on", startIso)
+    .lte("completed_on", endIso)
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Complétions dont la date PRÉVUE (pas celle de réalisation) tombe dans une période. */
+export async function getCompletionsByDueDateBetween(
+  supabase: Client,
+  householdId: string,
+  startIso: string,
+  endIso: string
+) {
+  const { data, error } = await supabase
+    .from("completions")
+    .select("*")
+    .eq("household_id", householdId)
+    .gte("due_date", startIso)
+    .lte("due_date", endIso)
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+/**
+ * Ne garde qu'une complétion par tâche (la plus récente) — évite qu'une
+ * tâche apparaisse deux fois "faite" si elle a été cochée en double par
+ * accident depuis deux téléphones à quelques secondes d'écart.
+ */
+export function dedupeCompletionsByTask<T extends { task_id: string | null; id: string }>(
+  completions: T[]
+): T[] {
+  const seen = new Set<string>();
+  const result: T[] = [];
+  for (const c of completions) {
+    const key = c.task_id ?? c.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(c);
+  }
+  return result;
+}

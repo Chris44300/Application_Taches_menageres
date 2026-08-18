@@ -90,6 +90,10 @@ export interface Database {
           updated_at: string;
           /** Colonne calculée côté base — ne jamais l'écrire directement. */
           next_due_date: string;
+          /** Durée estimée en minutes, facultative. */
+          estimated_minutes: number | null;
+          /** Nombre de fois où la tâche a été reportée (compteur cumulé). */
+          snooze_count: number;
         };
         Insert: {
           id?: string;
@@ -105,6 +109,8 @@ export interface Database {
           created_at?: string;
           created_on?: string;
           updated_at?: string;
+          estimated_minutes?: number | null;
+          snooze_count?: number;
         };
         Update: Partial<Database["public"]["Tables"]["tasks"]["Insert"]>;
         Relationships: [];
@@ -123,6 +129,7 @@ export interface Database {
           assigned_to_member_id: string | null;
           completed_by_member_id: string | null;
           created_at: string;
+          estimated_minutes_snapshot: number | null;
         };
         Insert: {
           id?: string;
@@ -137,6 +144,7 @@ export interface Database {
           assigned_to_member_id?: string | null;
           completed_by_member_id?: string | null;
           created_at?: string;
+          estimated_minutes_snapshot?: number | null;
         };
         Update: Partial<Database["public"]["Tables"]["completions"]["Insert"]>;
         Relationships: [];
@@ -156,6 +164,13 @@ export interface Database {
         Args: {
           p_task_id: string;
           p_days?: number;
+        };
+        Returns: Database["public"]["Tables"]["tasks"]["Row"];
+      };
+      move_task_to: {
+        Args: {
+          p_task_id: string;
+          p_date: string;
         };
         Returns: Database["public"]["Tables"]["tasks"]["Row"];
       };

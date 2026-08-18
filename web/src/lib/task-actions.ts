@@ -19,3 +19,12 @@ export async function snoozeTaskBy(taskId: string, days: number) {
   });
   if (error) throw error;
 }
+
+export async function moveTaskTo(taskId: string, date: string) {
+  const supabase = createClient();
+  const { error } = await supabase.rpc("move_task_to", {
+    p_task_id: taskId,
+    p_date: date,
+  });
+  if (error) throw error;
+}

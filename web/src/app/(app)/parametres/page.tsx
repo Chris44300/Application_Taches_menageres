@@ -1,6 +1,7 @@
 import { requireCurrentMember } from "@/lib/current-member";
 import { createClient } from "@/lib/supabase/server";
 import type { TaskWithRelations } from "@/lib/data";
+import { MemberBadge } from "../member-badge";
 import {
   addCategory,
   addMember,
@@ -57,7 +58,9 @@ export default async function ParametresPage() {
               className="flex items-center justify-between rounded-xl border border-border bg-surface px-4 py-3"
             >
               <div>
-                <p className="font-medium text-foreground">{m.display_name}</p>
+                <p className="font-medium text-foreground">
+                  <MemberBadge memberId={m.id} displayName={m.display_name} />
+                </p>
                 <p className="text-xs text-muted">{m.email ?? "sans email"}</p>
               </div>
               <form action={setMemberActive.bind(null, m.id, !m.is_active)}>
@@ -153,6 +156,7 @@ export default async function ParametresPage() {
                 <span className="font-medium text-foreground">{task.name}</span>
                 <span className="ml-2 text-xs text-muted">
                   {task.category?.name ?? "Sans catégorie"} · tous les {task.recurrence_days} j
+                  {task.estimated_minutes ? ` · ${task.estimated_minutes} min` : ""}
                   {task.assignee && ` · ${task.assignee.display_name}`}
                   {!task.is_active && " · archivée"}
                 </span>
@@ -211,6 +215,18 @@ export default async function ParametresPage() {
                     </option>
                   ))}
                 </select>
+
+                <label className="block text-xs font-medium text-muted">
+                  Temps estimé en minutes (facultatif)
+                </label>
+                <input
+                  name="estimated_minutes"
+                  type="number"
+                  min={1}
+                  defaultValue={task.estimated_minutes ?? ""}
+                  placeholder="Ex. 15"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                />
 
                 <label className="block text-xs font-medium text-muted">
                   Forcer la prochaine date (facultatif)
@@ -303,6 +319,13 @@ export default async function ParametresPage() {
                 </option>
               ))}
             </select>
+            <input
+              name="estimated_minutes"
+              type="number"
+              min={1}
+              placeholder="Temps estimé en minutes (facultatif)"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+            />
             <button
               type="submit"
               className="w-full rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground"

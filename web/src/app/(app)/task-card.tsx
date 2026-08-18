@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { frequencyGroup } from "@/lib/recurrence";
-import { markTaskDone, snoozeTaskBy } from "@/lib/task-actions";
+import { markTaskDone, moveTaskTo, snoozeTaskBy } from "@/lib/task-actions";
 import type { TaskWithRelations } from "@/lib/data";
+import { MemberBadge } from "./member-badge";
 
 const GROUP_LABEL: Record<string, string> = {
   H: "Hebdo",
@@ -17,64 +19,161 @@ const GROUP_CLASS: Record<string, string> = {
   T: "bg-[#f1eafb] text-[#6b4fa0]",
 };
 
+type Panel = "none" | "snooze" | "move";
+
 export function TaskCard({
   task,
   currentMemberId,
   dueLabel,
+  moveTargets,
 }: {
   task: TaskWithRelations;
   currentMemberId: string;
   /** Ex. "En retard depuis 3 jours" — laissé au composant parent pour rester contextuel. */
   dueLabel?: string;
+  /** Si fourni (vue Semaine), propose de déplacer la tâche vers un de ces jours. */
+  moveTargets?: { iso: string; label: string }[];
 }) {
-  const [isPending, startTransition] = useTransition();
-  const [showSnoozeOptions, setShowSnoozeOptions] = useState(false);
+  const router = useRouter();
+  const [panel, setPanel] = useState<Panel>("none");
+  const [customDays, setCustomDays] = useState("");
+  const [isBusy, setIsBusy] = useState(false);
+  const [justCompleted, setJustCompleted] = useState(false);
   const group = frequencyGroup(task.recurrence_days);
 
-  function handleDone() {
-    startTransition(async () => {
-      await markTaskDone(task.id, currentMemberId);
-    });
+  function refreshSoon(delay = 400) {
+    setTimeout(() => router.refresh(), delay);
   }
 
-  function handleSnooze(days: number) {
-    setShowSnoozeOptions(false);
-    startTransition(async () => {
+  async function handleDone() {
+    setIsBusy(true);
+    setJustCompleted(true);
+    try {
+      await markTaskDone(task.id, currentMemberId);
+      refreshSoon();
+    } catch {
+      setJustCompleted(false);
+      setIsBusy(false);
+    }
+  }
+
+  async function handleSnooze(days: number) {
+    if (!Number.isInteger(days) || days < 1) return;
+    setPanel("none");
+    setIsBusy(true);
+    try {
       await snoozeTaskBy(task.id, days);
-    });
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleMove(dateIso: string) {
+    setPanel("none");
+    setIsBusy(true);
+    try {
+      await moveTaskTo(task.id, dateIso);
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+    <div
+      className={`rounded-2xl border p-4 shadow-sm transition-all duration-300 ${
+        justCompleted
+          ? "scale-[0.97] border-success bg-success-soft opacity-70"
+          : "border-border bg-surface"
+      }`}
+    >
       <div className="mb-2 flex items-start justify-between gap-2">
         <div>
           <span
             className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${GROUP_CLASS[group]}`}
           >
             {task.category?.name ?? "Sans catégorie"} · {GROUP_LABEL[group]}
+            {task.estimated_minutes ? ` · ⏱ ${task.estimated_minutes} min` : ""}
           </span>
           <h3 className="mt-1.5 text-base font-semibold text-foreground">{task.name}</h3>
           {task.assignee && (
-            <p className="mt-0.5 text-xs text-muted">👤 {task.assignee.display_name}</p>
+            <p className="mt-0.5 text-xs text-muted">
+              <MemberBadge
+                memberId={task.assignee.id}
+                displayName={task.assignee.display_name}
+                size="xs"
+              />
+            </p>
           )}
           {dueLabel && <p className="mt-0.5 text-xs text-warning">{dueLabel}</p>}
         </div>
+        {justCompleted && (
+          <span className="text-2xl" aria-hidden>
+            ✅
+          </span>
+        )}
       </div>
 
-      {showSnoozeOptions ? (
-        <div className="flex gap-2">
-          {[1, 3, 7].map((days) => (
+      {justCompleted ? null : panel === "snooze" ? (
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            {[1, 3, 7].map((days) => (
+              <button
+                key={days}
+                onClick={() => handleSnooze(days)}
+                disabled={isBusy}
+                className="flex-1 rounded-xl border border-border bg-background py-2.5 text-sm font-medium text-foreground active:scale-[0.98]"
+              >
+                +{days}j
+              </button>
+            ))}
             <button
-              key={days}
-              onClick={() => handleSnooze(days)}
-              disabled={isPending}
-              className="flex-1 rounded-xl border border-border bg-background py-2.5 text-sm font-medium text-foreground active:scale-[0.98]"
+              onClick={() => setPanel("none")}
+              className="rounded-xl px-3 text-sm text-muted"
+              aria-label="Annuler"
             >
-              +{days}j
+              ✕
+            </button>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSnooze(Number(customDays));
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="number"
+              min={1}
+              placeholder="Autre nombre de jours"
+              value={customDays}
+              onChange={(e) => setCustomDays(e.target.value)}
+              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={isBusy || !customDays}
+              className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+            >
+              OK
+            </button>
+          </form>
+        </div>
+      ) : panel === "move" && moveTargets ? (
+        <div className="flex flex-wrap gap-2">
+          {moveTargets.map((t) => (
+            <button
+              key={t.iso}
+              onClick={() => handleMove(t.iso)}
+              disabled={isBusy}
+              className="rounded-xl border border-border bg-background px-3 py-2 text-sm font-medium text-foreground active:scale-[0.98]"
+            >
+              {t.label}
             </button>
           ))}
           <button
-            onClick={() => setShowSnoozeOptions(false)}
+            onClick={() => setPanel("none")}
             className="rounded-xl px-3 text-sm text-muted"
             aria-label="Annuler"
           >
@@ -85,18 +184,29 @@ export function TaskCard({
         <div className="flex gap-2">
           <button
             onClick={handleDone}
-            disabled={isPending}
+            disabled={isBusy}
             className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-sm active:scale-[0.98] disabled:opacity-60"
           >
             ✓ Fait
           </button>
           <button
-            onClick={() => setShowSnoozeOptions(true)}
-            disabled={isPending}
+            onClick={() => setPanel("snooze")}
+            disabled={isBusy}
             className="rounded-xl border border-border bg-background px-4 py-3 text-sm font-medium text-foreground active:scale-[0.98] disabled:opacity-60"
           >
             Reporter
           </button>
+          {moveTargets && moveTargets.length > 0 && (
+            <button
+              onClick={() => setPanel("move")}
+              disabled={isBusy}
+              className="rounded-xl border border-border bg-background px-3 py-3 text-sm font-medium text-foreground active:scale-[0.98] disabled:opacity-60"
+              aria-label="Déplacer à un autre jour"
+              title="Déplacer à un autre jour"
+            >
+              📅
+            </button>
+          )}
         </div>
       )}
     </div>

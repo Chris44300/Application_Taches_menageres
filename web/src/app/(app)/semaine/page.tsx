@@ -1,21 +1,33 @@
 import Link from "next/link";
 import { requireCurrentMember } from "@/lib/current-member";
-import { getActiveTasks } from "@/lib/data";
+import { dedupeCompletionsByTask, getActiveTasks, getCompletionsByDueDateBetween } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
-import { addDays, formatFrenchWeekdayDate, startOfIsoWeek, todayIso } from "@/lib/dates";
+import { addDays, formatFrenchWeekdayDate, formatFrenchWeekdayShort, startOfIsoWeek, todayIso } from "@/lib/dates";
 import { WeekList } from "./week-list";
 
 export default async function SemainePage({ searchParams }: PageProps<"/semaine">) {
   const params = await searchParams;
   const member = await requireCurrentMember();
   const supabase = await createClient();
-  const tasks = await getActiveTasks(supabase, member.householdId);
 
   const requested = typeof params.semaine === "string" ? params.semaine : todayIso();
   const weekStart = startOfIsoWeek(requested);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const weekEnd = days[6];
 
-  const tasksByDay = new Map(days.map((d) => [d, tasks.filter((t) => t.next_due_date === d)]));
+  const [tasks, doneInWeek] = await Promise.all([
+    getActiveTasks(supabase, member.householdId),
+    getCompletionsByDueDateBetween(supabase, member.householdId, weekStart, weekEnd),
+  ]);
+
+  const tasksByDay: Record<string, typeof tasks> = {};
+  const doneByDay: Record<string, typeof doneInWeek> = {};
+  for (const d of days) {
+    tasksByDay[d] = tasks.filter((t) => t.next_due_date === d);
+    doneByDay[d] = dedupeCompletionsByTask(doneInWeek.filter((c) => c.due_date === d));
+  }
+
+  const moveTargets = days.map((d) => ({ iso: d, label: formatFrenchWeekdayShort(d) }));
 
   const prevWeek = addDays(weekStart, -7);
   const nextWeek = addDays(weekStart, 7);
@@ -53,7 +65,9 @@ export default async function SemainePage({ searchParams }: PageProps<"/semaine"
 
       <WeekList
         days={days}
-        tasksByDay={Object.fromEntries(tasksByDay)}
+        tasksByDay={tasksByDay}
+        doneByDay={doneByDay}
+        moveTargets={moveTargets}
         householdId={member.householdId}
         currentMemberId={member.id}
         today={todayIso()}

@@ -76,6 +76,7 @@ export async function addTask(formData: FormData) {
   const categoryId = String(formData.get("category_id") ?? "") || null;
   const assigneeId = String(formData.get("assignee_member_id") ?? "") || null;
   const recurrenceDays = Number(formData.get("recurrence_days"));
+  const estimatedMinutes = parseEstimatedMinutes(formData.get("estimated_minutes"));
 
   if (!name) throw new Error("Le nom est obligatoire.");
   if (!Number.isInteger(recurrenceDays) || recurrenceDays < 1) {
@@ -88,9 +89,20 @@ export async function addTask(formData: FormData) {
     category_id: categoryId,
     assignee_member_id: assigneeId,
     recurrence_days: recurrenceDays,
+    estimated_minutes: estimatedMinutes,
   });
   if (error) throw new Error(error.message);
   revalidateAppPages();
+}
+
+function parseEstimatedMinutes(value: FormDataEntryValue | null): number | null {
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new Error("Le temps estimé doit être un nombre entier de minutes >= 1.");
+  }
+  return n;
 }
 
 export async function updateTask(taskId: string, formData: FormData) {
@@ -103,6 +115,7 @@ export async function updateTask(taskId: string, formData: FormData) {
   const recurrenceDays = Number(formData.get("recurrence_days"));
   const notes = String(formData.get("notes") ?? "").trim();
   const forcedNextDate = String(formData.get("forced_next_date") ?? "") || null;
+  const estimatedMinutes = parseEstimatedMinutes(formData.get("estimated_minutes"));
 
   if (!name) throw new Error("Le nom est obligatoire.");
   if (!Number.isInteger(recurrenceDays) || recurrenceDays < 1) {
@@ -118,6 +131,7 @@ export async function updateTask(taskId: string, formData: FormData) {
       recurrence_days: recurrenceDays,
       notes: notes || null,
       snoozed_until: forcedNextDate,
+      estimated_minutes: estimatedMinutes,
       updated_at: new Date().toISOString(),
     })
     .eq("id", taskId);

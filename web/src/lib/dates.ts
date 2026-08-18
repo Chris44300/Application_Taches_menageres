@@ -55,6 +55,20 @@ export function formatFrenchWeekdayDate(iso: IsoDate): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+/** Libellé court "lun. 20/07" pour une date calendaire, en français. */
+export function formatFrenchWeekdayShort(iso: IsoDate): string {
+  assertIsoDate(iso);
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  const label = new Intl.DateTimeFormat("fr-FR", {
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "UTC",
+  }).format(date);
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 function isoToUtcMillis(iso: IsoDate): number {
   assertIsoDate(iso);
   const [y, m, d] = iso.split("-").map(Number);
