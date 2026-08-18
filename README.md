@@ -40,6 +40,7 @@ supabase/
   schema.sql                          Crée toute la base de données (tables, sécurité, règles)
   migration_002_temps_et_deplacement.sql   Temps estimé, compteur de reports, déplacement de tâche
   migration_003_notifications.sql          Table des abonnements aux notifications push
+  migration_004_todo_annuler_reset.sql     To do, annulation de complétion, réinitialisation
   import_data.sql                     Généré une fois : les tâches de l'Excel prêtes à importer
 scripts/
   generate_import_sql.py  Génère supabase/import_data.sql depuis le fichier Excel
@@ -167,11 +168,26 @@ configuré avant d'attendre le lendemain matin.
 
 ## Utilisation au quotidien
 
-- **Aujourd'hui** : ce qui est dû aujourd'hui ou en retard. Gros boutons
-  "✓ Fait" et "Reporter" (+1 / +3 / +7 jours).
-- **Semaine** : vue du lundi au dimanche, navigation entre semaines.
-- **Historique** : tout ce qui a été fait, avec qui l'a fait.
-- **Réglages** : personnes, catégories, tâches (ajouter/modifier/archiver).
+- **Aujourd'hui** : To do (tâches ponctuelles), tâches faites du jour,
+  retard, à faire — chaque section se déplie en un tap. Gros boutons
+  "✓ Fait" et "Reporter" (+1 / +3 / +7 ou un nombre de jours libre). Une
+  tâche faite par erreur peut être **annulée** juste après (bouton "Annuler"
+  sous la tâche faite, uniquement pour la complétion du jour même).
+- **Semaine** : vue du lundi au dimanche, navigation entre semaines. Les
+  tâches fréquentes affichent aussi leurs occurrences suivantes en aperçu
+  (bordure pointillée, non cliquables) pour que les semaines à venir ne
+  paraissent pas vides. Chaque tâche peut être déplacée vers un autre jour
+  (bouton 📅).
+- **To do** : tâches ponctuelles sans récurrence ("+", un nom, à qui —
+  c'est tout). Une fois cochées, elles apparaissent dans "Fait" puis
+  disparaissent définitivement (pas d'historique, contrairement aux tâches
+  récurrentes).
+- **Historique** : onglet Journal (tout ce qui a été fait, avec qui l'a
+  fait) et onglet Statistiques (répartition par personne/catégorie, tâches
+  les plus reportées, temps total).
+- **Réglages** : personnes, catégories, tâches (ajouter/modifier/archiver),
+  notifications, et une zone dangereuse pour réinitialiser l'historique
+  (utile après des essais — n'efface pas les tâches/catégories/personnes).
 
 Pour ajouter une 3ᵉ personne au foyer plus tard : allez dans **Réglages >
 Personnes > Ajouter une personne** avec son email — elle pourra ensuite se
@@ -189,7 +205,18 @@ connecter directement, aucune manipulation technique nécessaire.
   dernière réalisation, donc jamais périmée.
 - **completions** : l'historique, jamais modifié ni supprimé par
   l'application une fois écrit — même si la tâche correspondante est
-  ensuite renommée, réattribuée ou supprimée.
+  ensuite renommée, réattribuée ou supprimée. Seule exception contrôlée :
+  "Annuler" juste après une complétion du jour même (fonction dédiée,
+  vérifiée côté base, jamais possible sur une complétion plus ancienne).
+- **todos** : tâches ponctuelles, sans fréquence ni échéance. Ne rejoignent
+  jamais `completions` : une fois faites, elles ne laissent pas de trace
+  dans l'historique — c'est voulu, ce sont des rappels jetables, pas des
+  tâches du foyer à suivre dans la durée.
+
+La vue Semaine peut afficher les occurrences suivantes d'une tâche fréquente
+au-delà de sa seule échéance réelle, en aperçu non cliquable — elles sont
+calculées à l'affichage, jamais stockées, et se décalent automatiquement si
+l'échéance réelle change.
 
 Le détail des règles de récurrence (et leurs tests) est dans
 [`web/src/lib/recurrence.ts`](web/src/lib/recurrence.ts) et

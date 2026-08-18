@@ -5,6 +5,7 @@ import {
   computeNextDueDate,
   frequencyGroup,
   isDue,
+  projectOccurrences,
   snoozeTask,
   type TaskScheduleState,
 } from "./recurrence";
@@ -208,5 +209,53 @@ describe("compareIsoDates", () => {
   it("ordonne correctement des dates dans des mois/années différents", () => {
     expect(compareIsoDates("2026-01-01", "2025-12-31")).toBeGreaterThan(0);
     expect(compareIsoDates("2026-07-20", "2026-07-20")).toBe(0);
+  });
+});
+
+describe("projectOccurrences — pour que les semaines futures ne semblent pas vides", () => {
+  it("place l'échéance réelle en premier, marquée isReal, quand elle tombe dans la période", () => {
+    const result = projectOccurrences("2026-07-20", 7, "2026-07-20", "2026-07-26");
+    expect(result).toEqual([{ date: "2026-07-20", isReal: true }]);
+  });
+
+  it(
+    "une tâche fréquente (5j) revient plusieurs fois dans la même semaine : seule la " +
+      "première occurrence est réelle, les suivantes ne sont que des projections",
+    () => {
+      const result = projectOccurrences("2026-07-20", 5, "2026-07-20", "2026-07-26");
+      expect(result).toEqual([
+        { date: "2026-07-20", isReal: true },
+        { date: "2026-07-25", isReal: false },
+      ]);
+    }
+  );
+
+  it(
+    "une tâche en retard (échéance déjà passée) projetée dans une semaine future " +
+      "n'affiche que des projections, jamais une occurrence réelle",
+    () => {
+      // Échéance réelle le 2026-07-01 (dans le passé), fréquence 7j (donc
+      // 08-05 tombe bien dans la semaine visée), on regarde la semaine du
+      // 2026-08-03 au 2026-08-09.
+      const result = projectOccurrences("2026-07-01", 7, "2026-08-03", "2026-08-09");
+      expect(result.every((o) => o.isReal === false)).toBe(true);
+      expect(result.length).toBeGreaterThan(0);
+    }
+  );
+
+  it("une tâche peu fréquente (84j) n'a souvent aucune occurrence dans une semaine donnée", () => {
+    const result = projectOccurrences("2026-07-20", 84, "2026-07-27", "2026-08-02");
+    expect(result).toEqual([]);
+  });
+
+  it("les projections tombent exactement sur échéance + k×fréquence, sans dérive de calcul", () => {
+    const result = projectOccurrences("2026-01-01", 10, "2026-01-01", "2026-02-10");
+    expect(result.map((o) => o.date)).toEqual([
+      "2026-01-01",
+      "2026-01-11",
+      "2026-01-21",
+      "2026-01-31",
+      "2026-02-10",
+    ]);
   });
 });

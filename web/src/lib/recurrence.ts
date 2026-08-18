@@ -108,3 +108,58 @@ export function snoozeTask(
   const currentDue = computeNextDueDate(state);
   return { snoozedUntil: addDays(currentDue, days) };
 }
+
+export interface ProjectedOccurrence {
+  date: IsoDate;
+  /**
+   * true seulement pour l'échéance réelle actuelle de la tâche (celle
+   * stockée en base, sur laquelle "Fait"/"Reporter"/"Déplacer" agissent
+   * vraiment). Les occurrences suivantes sont de simples projections : elles
+   * montrent où la tâche retombera SI le rythme actuel se maintient, mais
+   * elles se décaleront dès que l'échéance réelle bougera. Jamais
+   * actionnables, pour ne pas laisser croire qu'on peut "pré-valider" un
+   * cycle futur indépendamment du suivant.
+   */
+  isReal: boolean;
+}
+
+/**
+ * Projette les occurrences d'une tâche récurrente dans une période donnée,
+ * au-delà de sa seule prochaine échéance réelle — sert uniquement à
+ * l'affichage (vue Semaine), pour que parcourir les semaines à venir ne
+ * paraisse pas vide alors que la tâche reviendra bien, mécaniquement, encore
+ * et encore.
+ *
+ * Si `nextDueDate` est déjà passée (tâche en retard) et qu'on projette dans
+ * une semaine future, aucune occurrence n'est marquée réelle : on ne sait
+ * pas encore quand le retard sera rattrapé, donc tout ce qui s'affiche dans
+ * ce cas est une simple hypothèse.
+ */
+export function projectOccurrences(
+  nextDueDate: IsoDate,
+  recurrenceDays: number,
+  rangeStart: IsoDate,
+  rangeEnd: IsoDate
+): ProjectedOccurrence[] {
+  if (recurrenceDays < 1 || !Number.isInteger(recurrenceDays)) {
+    throw new Error("recurrenceDays doit être un entier >= 1");
+  }
+
+  const results: ProjectedOccurrence[] = [];
+  let current = nextDueDate;
+  let guard = 0;
+  const GUARD_MAX = 2000;
+
+  while (compareIsoDates(current, rangeStart) < 0 && guard < GUARD_MAX) {
+    current = addDays(current, recurrenceDays);
+    guard++;
+  }
+
+  while (compareIsoDates(current, rangeEnd) <= 0 && guard < GUARD_MAX) {
+    results.push({ date: current, isReal: current === nextDueDate });
+    current = addDays(current, recurrenceDays);
+    guard++;
+  }
+
+  return results;
+}

@@ -171,6 +171,32 @@ export interface Database {
         Update: Partial<Database["public"]["Tables"]["push_subscriptions"]["Insert"]>;
         Relationships: [];
       };
+      todos: {
+        Row: {
+          id: string;
+          household_id: string;
+          name: string;
+          assignee_member_id: string | null;
+          created_by_member_id: string | null;
+          is_done: boolean;
+          completed_by_member_id: string | null;
+          completed_on: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          household_id: string;
+          name: string;
+          assignee_member_id?: string | null;
+          created_by_member_id?: string | null;
+          is_done?: boolean;
+          completed_by_member_id?: string | null;
+          completed_on?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["todos"]["Insert"]>;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -195,6 +221,19 @@ export interface Database {
           p_date: string;
         };
         Returns: Database["public"]["Tables"]["tasks"]["Row"];
+      };
+      undo_last_completion: {
+        Args: {
+          p_task_id: string;
+          p_today: string;
+        };
+        Returns: Database["public"]["Tables"]["tasks"]["Row"];
+      };
+      reset_household_history: {
+        Args: {
+          p_household_id: string;
+        };
+        Returns: undefined;
       };
     };
   };

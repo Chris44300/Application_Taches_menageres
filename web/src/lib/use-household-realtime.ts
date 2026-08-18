@@ -33,6 +33,11 @@ export function useHouseholdRealtime(householdId: string) {
         },
         () => router.refresh()
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "todos", filter: `household_id=eq.${householdId}` },
+        () => router.refresh()
+      )
       .subscribe();
 
     return () => {

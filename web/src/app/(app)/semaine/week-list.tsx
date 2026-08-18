@@ -3,19 +3,24 @@
 import { useMemo, useState } from "react";
 import { formatFrenchWeekdayDate } from "@/lib/dates";
 import { formatMinutes, sumEstimatedMinutes } from "@/lib/format";
+import { undoTaskCompletion } from "@/lib/task-actions";
 import { useHouseholdRealtime } from "@/lib/use-household-realtime";
-import type { TaskWithRelations } from "@/lib/data";
+import type { TaskWithRelations, TodoWithRelations } from "@/lib/data";
 import type { Database } from "@/lib/supabase/database.types";
-import { DoneCard } from "../done-card";
+import { DoneCard, type DoneItem } from "../done-card";
 import { PersonFilter, type FilterableMember } from "../person-filter";
+import { PreviewOccurrenceCard } from "../preview-occurrence-card";
 import { TaskCard } from "../task-card";
+import { TodoSection } from "../todo-section";
 
 type Completion = Database["public"]["Tables"]["completions"]["Row"];
+type Occurrence = { task: TaskWithRelations; isReal: boolean };
 
 export function WeekList({
   days,
-  tasksByDay,
+  occurrencesByDay,
   doneByDay,
+  todos,
   moveTargets,
   members,
   householdId,
@@ -23,8 +28,9 @@ export function WeekList({
   today,
 }: {
   days: string[];
-  tasksByDay: Record<string, TaskWithRelations[]>;
+  occurrencesByDay: Record<string, Occurrence[]>;
   doneByDay: Record<string, Completion[]>;
+  todos: TodoWithRelations[];
   moveTargets: { iso: string; label: string }[];
   members: FilterableMember[];
   householdId: string;
@@ -34,16 +40,16 @@ export function WeekList({
   useHouseholdRealtime(householdId);
   const [selectedMember, setSelectedMember] = useState<string | null>(null);
 
-  const filteredTasksByDay = useMemo(() => {
-    if (!selectedMember) return tasksByDay;
-    const result: Record<string, TaskWithRelations[]> = {};
+  const filteredOccurrencesByDay = useMemo(() => {
+    if (!selectedMember) return occurrencesByDay;
+    const result: Record<string, Occurrence[]> = {};
     for (const day of days) {
-      result[day] = (tasksByDay[day] ?? []).filter(
-        (t) => t.assignee_member_id === selectedMember
+      result[day] = (occurrencesByDay[day] ?? []).filter(
+        (o) => o.task.assignee_member_id === selectedMember
       );
     }
     return result;
-  }, [tasksByDay, days, selectedMember]);
+  }, [occurrencesByDay, days, selectedMember]);
 
   const filteredDoneByDay = useMemo(() => {
     if (!selectedMember) return doneByDay;
@@ -56,17 +62,43 @@ export function WeekList({
     return result;
   }, [doneByDay, days, selectedMember]);
 
+  const openTodos = useMemo(() => {
+    const filtered = selectedMember
+      ? todos.filter((t) => t.assignee_member_id === selectedMember || !t.assignee_member_id)
+      : todos;
+    return filtered.filter((t) => !t.is_done);
+  }, [todos, selectedMember]);
+
   return (
     <div>
       <PersonFilter members={members} selected={selectedMember} onChange={setSelectedMember} />
 
+      <div className="mb-5">
+        <TodoSection
+          todos={openTodos}
+          members={members}
+          householdId={householdId}
+          currentMemberId={currentMemberId}
+        />
+      </div>
+
       <div className="space-y-5">
         {days.map((day) => {
-          const dayTasks = filteredTasksByDay[day] ?? [];
+          const dayOccurrences = filteredOccurrencesByDay[day] ?? [];
           const dayDone = filteredDoneByDay[day] ?? [];
           const isToday = day === today;
-          const minutes = sumEstimatedMinutes(dayTasks);
+          const realTasks = dayOccurrences.filter((o) => o.isReal).map((o) => o.task);
+          const previewTasks = dayOccurrences.filter((o) => !o.isReal).map((o) => o.task);
+          const minutes = sumEstimatedMinutes(realTasks);
           const targetsExcludingThisDay = moveTargets.filter((t) => t.iso !== day);
+
+          const doneItems: DoneItem[] = dayDone.map((c) => ({
+            id: c.id,
+            taskName: c.task_name_snapshot,
+            categoryName: c.category_name_snapshot ?? "Sans catégorie",
+            completedByName: c.completed_by_name_snapshot,
+            undo: day === today ? () => undoTaskCompletion(c.task_id!) : undefined,
+          }));
 
           return (
             <section key={day}>
@@ -81,11 +113,11 @@ export function WeekList({
                   <span className="text-xs text-muted">≈ {formatMinutes(minutes)}</span>
                 )}
               </div>
-              {dayTasks.length === 0 && dayDone.length === 0 ? (
+              {realTasks.length === 0 && previewTasks.length === 0 && doneItems.length === 0 ? (
                 <p className="text-sm text-muted/70">Rien de prévu</p>
               ) : (
                 <div className="space-y-3">
-                  {dayTasks.map((task) => (
+                  {realTasks.map((task) => (
                     <TaskCard
                       key={task.id}
                       task={task}
@@ -93,8 +125,11 @@ export function WeekList({
                       moveTargets={targetsExcludingThisDay}
                     />
                   ))}
-                  {dayDone.map((completion) => (
-                    <DoneCard key={completion.id} completion={completion} />
+                  {doneItems.map((item) => (
+                    <DoneCard key={item.id} item={item} />
+                  ))}
+                  {previewTasks.map((task) => (
+                    <PreviewOccurrenceCard key={task.id} task={task} />
                   ))}
                 </div>
               )}

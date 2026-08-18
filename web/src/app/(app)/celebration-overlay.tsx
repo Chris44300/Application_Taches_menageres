@@ -16,7 +16,7 @@ export function CelebrationOverlay() {
       setTaskName(detail?.taskName ?? "");
       setEmoji(EMOJIS[Math.floor(Math.random() * EMOJIS.length)]);
       setVisible(true);
-      const timer = setTimeout(() => setVisible(false), 850);
+      const timer = setTimeout(() => setVisible(false), 1800);
       return () => clearTimeout(timer);
     }
     window.addEventListener(TASK_COMPLETED_EVENT, handle);

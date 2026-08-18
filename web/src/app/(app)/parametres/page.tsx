@@ -13,6 +13,7 @@ import {
   updateTask,
 } from "./actions";
 import { ConfirmingButton, ConfirmingForm } from "./confirming-action";
+import { DangerZone } from "./danger-zone";
 import { NotificationSettings } from "./notification-settings";
 
 export default async function ParametresPage() {
@@ -335,6 +336,11 @@ export default async function ParametresPage() {
             </button>
           </ConfirmingForm>
         </details>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="mb-3 text-lg font-semibold text-foreground">Zone dangereuse</h2>
+        <DangerZone householdId={member.householdId} />
       </section>
     </div>
   );

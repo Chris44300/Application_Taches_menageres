@@ -87,23 +87,46 @@ export async function getCompletionsBetween(
   return data ?? [];
 }
 
-/** Complétions dont la date PRÉVUE (pas celle de réalisation) tombe dans une période. */
-export async function getCompletionsByDueDateBetween(
+export type TodoWithRelations = Database["public"]["Tables"]["todos"]["Row"] & {
+  assignee: { id: string; display_name: string } | null;
+};
+
+const TODO_SELECT = `
+  *,
+  assignee:members!todos_assignee_member_id_fkey ( id, display_name )
+`;
+
+/** "To do" pas encore faits — visibles tant qu'ils ne sont pas cochés, sans notion de date. */
+export async function getOpenTodos(
   supabase: Client,
-  householdId: string,
-  startIso: string,
-  endIso: string
-) {
+  householdId: string
+): Promise<TodoWithRelations[]> {
   const { data, error } = await supabase
-    .from("completions")
-    .select("*")
+    .from("todos")
+    .select(TODO_SELECT)
     .eq("household_id", householdId)
-    .gte("due_date", startIso)
-    .lte("due_date", endIso)
-    .order("created_at", { ascending: false });
+    .eq("is_done", false)
+    .order("created_at", { ascending: true });
 
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []) as unknown as TodoWithRelations[];
+}
+
+/** "To do" cochés un jour donné — pour les afficher parmi "Fait aujourd'hui" avant qu'ils ne disparaissent. */
+export async function getTodosCompletedOn(
+  supabase: Client,
+  householdId: string,
+  dateIso: string
+): Promise<TodoWithRelations[]> {
+  const { data, error } = await supabase
+    .from("todos")
+    .select(TODO_SELECT)
+    .eq("household_id", householdId)
+    .eq("is_done", true)
+    .eq("completed_on", dateIso);
+
+  if (error) throw error;
+  return (data ?? []) as unknown as TodoWithRelations[];
 }
 
 /**

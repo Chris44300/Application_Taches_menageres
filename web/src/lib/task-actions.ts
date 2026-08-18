@@ -28,3 +28,21 @@ export async function moveTaskTo(taskId: string, date: string) {
   });
   if (error) throw error;
 }
+
+/** N'annule que la complétion du jour même (voir garde-fou côté RPC). */
+export async function undoTaskCompletion(taskId: string) {
+  const supabase = createClient();
+  const { error } = await supabase.rpc("undo_last_completion", {
+    p_task_id: taskId,
+    p_today: todayIso(),
+  });
+  if (error) throw error;
+}
+
+export async function resetHouseholdHistory(householdId: string) {
+  const supabase = createClient();
+  const { error } = await supabase.rpc("reset_household_history", {
+    p_household_id: householdId,
+  });
+  if (error) throw error;
+}

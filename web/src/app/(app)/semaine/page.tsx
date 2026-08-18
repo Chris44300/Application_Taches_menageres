@@ -1,8 +1,16 @@
 import Link from "next/link";
 import { requireCurrentMember } from "@/lib/current-member";
-import { dedupeCompletionsByTask, getActiveTasks, getCompletionsByDueDateBetween, getMembers } from "@/lib/data";
+import {
+  dedupeCompletionsByTask,
+  getActiveTasks,
+  getCompletionsBetween,
+  getMembers,
+  getOpenTodos,
+} from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, formatFrenchWeekdayDate, formatFrenchWeekdayShort, startOfIsoWeek, todayIso } from "@/lib/dates";
+import { projectOccurrences } from "@/lib/recurrence";
+import type { TaskWithRelations } from "@/lib/data";
 import { WeekList } from "./week-list";
 
 export default async function SemainePage({ searchParams }: PageProps<"/semaine">) {
@@ -15,17 +23,31 @@ export default async function SemainePage({ searchParams }: PageProps<"/semaine"
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const weekEnd = days[6];
 
-  const [tasks, doneInWeek, members] = await Promise.all([
+  const [tasks, doneInPeriod, members, todos] = await Promise.all([
     getActiveTasks(supabase, member.householdId),
-    getCompletionsByDueDateBetween(supabase, member.householdId, weekStart, weekEnd),
+    // Classé par date RÉELLE de réalisation (pas la date prévue) : une tâche
+    // validée aujourd'hui doit apparaître aujourd'hui, jamais à son échéance
+    // d'origine si elle a été faite en avance ou en retard.
+    getCompletionsBetween(supabase, member.householdId, weekStart, weekEnd),
     getMembers(supabase, member.householdId),
+    getOpenTodos(supabase, member.householdId),
   ]);
 
-  const tasksByDay: Record<string, typeof tasks> = {};
-  const doneByDay: Record<string, typeof doneInWeek> = {};
+  // Occurrence réelle (actionnable) + projections en aperçu pour les
+  // rendez-vous suivants qui tombent dans la semaine affichée.
+  const occurrencesByDay: Record<string, { task: TaskWithRelations; isReal: boolean }[]> = {};
+  for (const d of days) occurrencesByDay[d] = [];
+
+  for (const task of tasks) {
+    const occurrences = projectOccurrences(task.next_due_date, task.recurrence_days, weekStart, weekEnd);
+    for (const occ of occurrences) {
+      occurrencesByDay[occ.date]?.push({ task, isReal: occ.isReal });
+    }
+  }
+
+  const doneByDay: Record<string, typeof doneInPeriod> = {};
   for (const d of days) {
-    tasksByDay[d] = tasks.filter((t) => t.next_due_date === d);
-    doneByDay[d] = dedupeCompletionsByTask(doneInWeek.filter((c) => c.due_date === d));
+    doneByDay[d] = dedupeCompletionsByTask(doneInPeriod.filter((c) => c.completed_on === d));
   }
 
   const moveTargets = days.map((d) => ({ iso: d, label: formatFrenchWeekdayShort(d) }));
@@ -66,8 +88,9 @@ export default async function SemainePage({ searchParams }: PageProps<"/semaine"
 
       <WeekList
         days={days}
-        tasksByDay={tasksByDay}
+        occurrencesByDay={occurrencesByDay}
         doneByDay={doneByDay}
+        todos={todos}
         moveTargets={moveTargets}
         members={members.filter((m) => m.is_active)}
         householdId={member.householdId}

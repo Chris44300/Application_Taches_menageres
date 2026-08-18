@@ -3,13 +3,17 @@
 import { useMemo, useState } from "react";
 import { compareIsoDates } from "@/lib/dates";
 import { sumEstimatedMinutes } from "@/lib/format";
+import { undoTaskCompletion } from "@/lib/task-actions";
+import { uncompleteTodo } from "@/lib/todo-actions";
 import { useHouseholdRealtime } from "@/lib/use-household-realtime";
-import type { TaskWithRelations } from "@/lib/data";
+import type { TaskWithRelations, TodoWithRelations } from "@/lib/data";
 import type { Database } from "@/lib/supabase/database.types";
-import { DoneCard } from "./done-card";
+import { CollapsibleSection } from "./collapsible-section";
+import { DoneCard, type DoneItem } from "./done-card";
 import { PersonFilter, type FilterableMember } from "./person-filter";
 import { ProgressHeader } from "./progress-header";
 import { TaskCard } from "./task-card";
+import { TodoSection } from "./todo-section";
 
 type Completion = Database["public"]["Tables"]["completions"]["Row"];
 
@@ -23,6 +27,8 @@ function daysLate(dueDate: string, today: string): number {
 export function TodayList({
   initialTasks,
   doneToday,
+  openTodos,
+  todosDoneToday,
   members,
   householdId,
   currentMemberId,
@@ -30,6 +36,8 @@ export function TodayList({
 }: {
   initialTasks: TaskWithRelations[];
   doneToday: Completion[];
+  openTodos: TodoWithRelations[];
+  todosDoneToday: TodoWithRelations[];
   members: FilterableMember[];
   householdId: string;
   currentMemberId: string;
@@ -37,7 +45,6 @@ export function TodayList({
 }) {
   useHouseholdRealtime(householdId);
   const [selectedMember, setSelectedMember] = useState<string | null>(null);
-  const [showDone, setShowDone] = useState(false);
 
   const tasks = useMemo(
     () =>
@@ -53,12 +60,47 @@ export function TodayList({
         : doneToday,
     [doneToday, selectedMember]
   );
+  const todosDone = useMemo(
+    () =>
+      selectedMember
+        ? todosDoneToday.filter((t) => t.assignee_member_id === selectedMember)
+        : todosDoneToday,
+    [todosDoneToday, selectedMember]
+  );
+  const openTodosFiltered = useMemo(
+    () =>
+      selectedMember
+        ? openTodos.filter((t) => t.assignee_member_id === selectedMember || !t.assignee_member_id)
+        : openTodos,
+    [openTodos, selectedMember]
+  );
 
   const overdue = tasks.filter((t) => compareIsoDates(t.next_due_date, today) < 0);
   const dueToday = tasks.filter((t) => compareIsoDates(t.next_due_date, today) === 0);
   const pendingMinutes = sumEstimatedMinutes(tasks);
 
-  if (initialTasks.length === 0 && doneToday.length === 0) {
+  const doneItems: DoneItem[] = [
+    ...done.map(
+      (c): DoneItem => ({
+        id: c.id,
+        taskName: c.task_name_snapshot,
+        categoryName: c.category_name_snapshot ?? "Sans catégorie",
+        completedByName: c.completed_by_name_snapshot,
+        undo: () => undoTaskCompletion(c.task_id!),
+      })
+    ),
+    ...todosDone.map(
+      (t): DoneItem => ({
+        id: t.id,
+        taskName: t.name,
+        categoryName: "To do",
+        completedByName: members.find((m) => m.id === t.completed_by_member_id)?.display_name ?? null,
+        undo: () => uncompleteTodo(t.id),
+      })
+    ),
+  ];
+
+  if (initialTasks.length === 0 && doneToday.length === 0 && openTodos.length === 0 && todosDoneToday.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-border p-8 text-center">
         <p className="text-3xl">🎉</p>
@@ -77,6 +119,19 @@ export function TodayList({
         pendingCount={tasks.length}
         pendingMinutes={pendingMinutes}
       />
+
+      <TodoSection
+        todos={openTodosFiltered}
+        members={members}
+        householdId={householdId}
+        currentMemberId={currentMemberId}
+      />
+
+      <CollapsibleSection title="Fait aujourd'hui" count={doneItems.length} colorClass="text-success">
+        {doneItems.map((item) => (
+          <DoneCard key={item.id} item={item} />
+        ))}
+      </CollapsibleSection>
 
       {overdue.length > 0 && (
         <section>
@@ -110,25 +165,6 @@ export function TodayList({
               <TaskCard key={task.id} task={task} currentMemberId={currentMemberId} />
             ))}
           </div>
-        </section>
-      )}
-
-      {done.length > 0 && (
-        <section>
-          <button
-            onClick={() => setShowDone((v) => !v)}
-            className="flex w-full items-center justify-between text-sm font-semibold text-success"
-          >
-            <span>Fait aujourd&apos;hui ({done.length})</span>
-            <span aria-hidden>{showDone ? "▲" : "▼"}</span>
-          </button>
-          {showDone && (
-            <div className="mt-2 space-y-3">
-              {done.map((completion) => (
-                <DoneCard key={completion.id} completion={completion} />
-              ))}
-            </div>
-          )}
         </section>
       )}
     </div>
