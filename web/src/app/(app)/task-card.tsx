@@ -3,17 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { categoryIcon } from "@/lib/category-icons";
-import { celebrateTaskCompletion } from "@/lib/celebrate";
-import { frequencyGroup } from "@/lib/recurrence";
+import { announceMove, celebrateTaskCompletion } from "@/lib/celebrate";
+import { formatRecurrenceLabel, frequencyGroup } from "@/lib/recurrence";
 import { markTaskDone, moveTaskTo, snoozeTaskBy } from "@/lib/task-actions";
 import type { TaskWithRelations } from "@/lib/data";
 import { MemberBadge } from "./member-badge";
-
-const GROUP_LABEL: Record<string, string> = {
-  H: "Hebdo",
-  M: "Mensuel",
-  T: "Trimestriel",
-};
 
 const GROUP_CLASS: Record<string, string> = {
   H: "bg-info-soft text-[#2563a8]",
@@ -75,11 +69,12 @@ export function TaskCard({
     }
   }
 
-  async function handleMove(dateIso: string) {
+  async function handleMove(dateIso: string, dayLabel: string) {
     setPanel("none");
     setIsBusy(true);
     try {
       await moveTaskTo(task.id, dateIso);
+      announceMove(task.name, dayLabel);
       router.refresh();
     } finally {
       setIsBusy(false);
@@ -102,7 +97,7 @@ export function TaskCard({
             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${GROUP_CLASS[group]}`}
           >
             <span aria-hidden>{categoryIcon(task.category?.name)}</span>
-            {task.category?.name ?? "Sans catégorie"} · {GROUP_LABEL[group]}
+            {task.category?.name ?? "Sans catégorie"} · {formatRecurrenceLabel(task.recurrence_days)}
             {task.estimated_minutes ? ` · ⏱ ${task.estimated_minutes} min` : ""}
           </span>
           <h3 className="mt-1.5 text-base font-semibold text-foreground">{task.name}</h3>
@@ -181,7 +176,7 @@ export function TaskCard({
           {moveTargets.map((t) => (
             <button
               key={t.iso}
-              onClick={() => handleMove(t.iso)}
+              onClick={() => handleMove(t.iso, t.label)}
               disabled={isBusy}
               className="rounded-xl border border-border bg-background px-3 py-2 text-sm font-medium text-foreground active:scale-[0.98]"
             >

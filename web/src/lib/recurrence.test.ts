@@ -3,6 +3,7 @@ import { addDays, compareIsoDates, formatFrenchWeekdayDate, startOfIsoWeek, toda
 import {
   completeTask,
   computeNextDueDate,
+  formatRecurrenceLabel,
   frequencyGroup,
   isDue,
   projectOccurrences,
@@ -202,6 +203,22 @@ describe("frequencyGroup — reprise des seuils H/M/T de l'Excel", () => {
     [84, "T"],
   ] as const)("frequencyGroup(%i) === %s", (days, expected) => {
     expect(frequencyGroup(days)).toBe(expected);
+  });
+});
+
+describe("formatRecurrenceLabel — jamais trompeur, contrairement à H/M/T", () => {
+  it.each([
+    [1, "chaque jour"],
+    [7, "chaque semaine"],
+    [14, "toutes les 2 semaines"],
+    [21, "toutes les 3 semaines"],
+    [28, "toutes les 4 semaines"],
+    // Le cas qui motive ce correctif : 10 jours n'est "mensuel" pour personne.
+    [10, "tous les 10 j"],
+    [5, "tous les 5 j"],
+    [84, "tous les 84 j"],
+  ] as const)("formatRecurrenceLabel(%i) === %s", (days, expected) => {
+    expect(formatRecurrenceLabel(days)).toBe(expected);
   });
 });
 

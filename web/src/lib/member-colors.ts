@@ -4,7 +4,7 @@
  * toujours la même couleur, dérivée de son identifiant.
  */
 const PALETTE = [
-  { bg: "#fde2d0", fg: "#a6511a" }, // terracotta clair
+  { bg: "#d6f0ea", fg: "#0f766e" }, // sarcelle pastel
   { bg: "#dbeafe", fg: "#1d4ed8" }, // bleu
   { bg: "#dcfce7", fg: "#15803d" }, // vert
   { bg: "#fce7f3", fg: "#a21caf" }, // rose

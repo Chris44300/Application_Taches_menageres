@@ -10,7 +10,7 @@ import type { TaskWithRelations, TodoWithRelations } from "@/lib/data";
 import type { Database } from "@/lib/supabase/database.types";
 import { CollapsibleSection } from "./collapsible-section";
 import { DoneCard, type DoneItem } from "./done-card";
-import { PersonFilter, type FilterableMember } from "./person-filter";
+import { matchesMemberFilter, PersonFilter, type FilterableMember } from "./person-filter";
 import { ProgressHeader } from "./progress-header";
 import { TaskCard } from "./task-card";
 import { TodoSection } from "./todo-section";
@@ -44,34 +44,24 @@ export function TodayList({
   today: string;
 }) {
   useHouseholdRealtime(householdId);
-  const [selectedMember, setSelectedMember] = useState<string | null>(null);
+  // Par défaut, chacun voit ses propres tâches (+ celles partagées, non
+  // assignées) plutôt que tout le foyer — "Tous" reste un choix explicite.
+  const [selectedMember, setSelectedMember] = useState<string | null>(currentMemberId);
 
   const tasks = useMemo(
-    () =>
-      selectedMember
-        ? initialTasks.filter((t) => t.assignee_member_id === selectedMember)
-        : initialTasks,
+    () => initialTasks.filter((t) => matchesMemberFilter(t.assignee_member_id, selectedMember)),
     [initialTasks, selectedMember]
   );
   const done = useMemo(
-    () =>
-      selectedMember
-        ? doneToday.filter((c) => c.assigned_to_member_id === selectedMember)
-        : doneToday,
+    () => doneToday.filter((c) => matchesMemberFilter(c.assigned_to_member_id, selectedMember)),
     [doneToday, selectedMember]
   );
   const todosDone = useMemo(
-    () =>
-      selectedMember
-        ? todosDoneToday.filter((t) => t.assignee_member_id === selectedMember)
-        : todosDoneToday,
+    () => todosDoneToday.filter((t) => matchesMemberFilter(t.assignee_member_id, selectedMember)),
     [todosDoneToday, selectedMember]
   );
   const openTodosFiltered = useMemo(
-    () =>
-      selectedMember
-        ? openTodos.filter((t) => t.assignee_member_id === selectedMember || !t.assignee_member_id)
-        : openTodos,
+    () => openTodos.filter((t) => matchesMemberFilter(t.assignee_member_id, selectedMember)),
     [openTodos, selectedMember]
   );
 
@@ -94,6 +84,7 @@ export function TodayList({
         id: t.id,
         taskName: t.name,
         categoryName: "To do",
+        isTodo: true,
         completedByName: members.find((m) => m.id === t.completed_by_member_id)?.display_name ?? null,
         undo: () => uncompleteTodo(t.id),
       })

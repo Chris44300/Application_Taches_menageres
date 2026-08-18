@@ -112,21 +112,28 @@ export async function getOpenTodos(
   return (data ?? []) as unknown as TodoWithRelations[];
 }
 
-/** "To do" cochés un jour donné — pour les afficher parmi "Fait aujourd'hui" avant qu'ils ne disparaissent. */
-export async function getTodosCompletedOn(
+/** "To do" cochés dans une période — pour les afficher dans "Fait" (Aujourd'hui et Semaine). */
+export async function getTodosCompletedBetween(
   supabase: Client,
   householdId: string,
-  dateIso: string
+  startIso: string,
+  endIso: string
 ): Promise<TodoWithRelations[]> {
   const { data, error } = await supabase
     .from("todos")
     .select(TODO_SELECT)
     .eq("household_id", householdId)
     .eq("is_done", true)
-    .eq("completed_on", dateIso);
+    .gte("completed_on", startIso)
+    .lte("completed_on", endIso);
 
   if (error) throw error;
   return (data ?? []) as unknown as TodoWithRelations[];
+}
+
+/** "To do" cochés un jour donné — pour les afficher parmi "Fait aujourd'hui" avant qu'ils ne disparaissent. */
+export function getTodosCompletedOn(supabase: Client, householdId: string, dateIso: string) {
+  return getTodosCompletedBetween(supabase, householdId, dateIso, dateIso);
 }
 
 /**

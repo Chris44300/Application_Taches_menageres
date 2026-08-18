@@ -1,29 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { TASK_COMPLETED_EVENT } from "@/lib/celebrate";
-
-const EMOJIS = ["🎉", "✨", "👏", "🙌", "💪"];
+import { APP_FEEDBACK_EVENT, type AppFeedbackDetail } from "@/lib/celebrate";
 
 export function CelebrationOverlay() {
   const [visible, setVisible] = useState(false);
-  const [taskName, setTaskName] = useState("");
-  const [emoji, setEmoji] = useState("🎉");
+  const [detail, setDetail] = useState<AppFeedbackDetail | null>(null);
 
   useEffect(() => {
     function handle(event: Event) {
-      const detail = (event as CustomEvent<{ taskName: string }>).detail;
-      setTaskName(detail?.taskName ?? "");
-      setEmoji(EMOJIS[Math.floor(Math.random() * EMOJIS.length)]);
+      setDetail((event as CustomEvent<AppFeedbackDetail>).detail);
       setVisible(true);
       const timer = setTimeout(() => setVisible(false), 1800);
       return () => clearTimeout(timer);
     }
-    window.addEventListener(TASK_COMPLETED_EVENT, handle);
-    return () => window.removeEventListener(TASK_COMPLETED_EVENT, handle);
+    window.addEventListener(APP_FEEDBACK_EVENT, handle);
+    return () => window.removeEventListener(APP_FEEDBACK_EVENT, handle);
   }, []);
 
-  if (!visible) return null;
+  if (!visible || !detail) return null;
 
   return (
     <div
@@ -31,9 +26,9 @@ export function CelebrationOverlay() {
       aria-live="polite"
     >
       <div className="animate-celebrate-pop rounded-3xl bg-foreground/85 px-8 py-6 text-center shadow-xl backdrop-blur-sm">
-        <p className="text-5xl">{emoji}</p>
-        <p className="mt-2 text-sm font-semibold text-white">{taskName}</p>
-        <p className="text-xs text-white/70">Bien joué !</p>
+        <p className="text-5xl">{detail.emoji}</p>
+        <p className="mt-2 text-sm font-semibold text-white">{detail.message}</p>
+        <p className="text-xs text-white/70">{detail.subtext}</p>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { announceTodoCreated } from "@/lib/celebrate";
 import { createTodo } from "@/lib/todo-actions";
 import type { TodoWithRelations } from "@/lib/data";
 import type { FilterableMember } from "./person-filter";
@@ -30,7 +31,12 @@ export function TodoSection({
     if (!name.trim()) return;
     setIsBusy(true);
     try {
-      await createTodo(householdId, name.trim(), assigneeId || null, currentMemberId);
+      const trimmedName = name.trim();
+      const forLabel = assigneeId
+        ? (members.find((m) => m.id === assigneeId)?.display_name ?? "quelqu'un")
+        : "tout le monde";
+      await createTodo(householdId, trimmedName, assigneeId || null, currentMemberId);
+      announceTodoCreated(trimmedName, forLabel);
       setName("");
       setAssigneeId("");
       setShowForm(false);

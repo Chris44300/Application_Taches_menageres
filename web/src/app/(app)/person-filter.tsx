@@ -7,6 +7,19 @@ export interface FilterableMember {
   display_name: string;
 }
 
+/**
+ * Un élément correspond au filtre s'il est assigné à la personne sélectionnée
+ * OU s'il n'est assigné à personne (tâches/to do partagés, toujours visibles
+ * quelle que soit la personne choisie) — "Tous" (selected = null) fait tout
+ * passer.
+ */
+export function matchesMemberFilter(
+  assigneeMemberId: string | null,
+  selected: string | null
+): boolean {
+  return selected === null || assigneeMemberId === selected || assigneeMemberId === null;
+}
+
 export function PersonFilter({
   members,
   selected,

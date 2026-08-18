@@ -1,4 +1,5 @@
 import { formatMinutes } from "@/lib/format";
+import { formatRecurrenceLabel } from "@/lib/recurrence";
 import type { Database } from "@/lib/supabase/database.types";
 import { MemberBadge } from "../member-badge";
 
@@ -145,7 +146,7 @@ export function Statistiques({
               {tasks.map((t) => (
                 <tr key={t.id} className={`border-t border-border ${t.is_active ? "" : "opacity-50"}`}>
                   <td className="px-3 py-2 text-foreground">{t.name}</td>
-                  <td className="px-3 py-2 text-muted">tous les {t.recurrence_days} j</td>
+                  <td className="px-3 py-2 text-muted">{formatRecurrenceLabel(t.recurrence_days)}</td>
                   <td className="px-3 py-2 text-muted">
                     {t.estimated_minutes ? formatMinutes(t.estimated_minutes) : "—"}
                   </td>

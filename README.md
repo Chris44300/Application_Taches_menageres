@@ -41,6 +41,7 @@ supabase/
   migration_002_temps_et_deplacement.sql   Temps estimé, compteur de reports, déplacement de tâche
   migration_003_notifications.sql          Table des abonnements aux notifications push
   migration_004_todo_annuler_reset.sql     To do, annulation de complétion, réinitialisation
+  migration_005_corriger_annulation.sql    Corrige l'annulation pour les tâches importées de l'Excel
   import_data.sql                     Généré une fois : les tâches de l'Excel prêtes à importer
 scripts/
   generate_import_sql.py  Génère supabase/import_data.sql depuis le fichier Excel

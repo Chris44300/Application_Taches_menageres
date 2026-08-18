@@ -130,6 +130,9 @@ export interface Database {
           completed_by_member_id: string | null;
           created_at: string;
           estimated_minutes_snapshot: number | null;
+          /** État de tasks.last_completed_on juste avant cette complétion — sert à "Annuler". */
+          previous_last_completed_on: string | null;
+          previous_snoozed_until: string | null;
         };
         Insert: {
           id?: string;
@@ -145,6 +148,8 @@ export interface Database {
           completed_by_member_id?: string | null;
           created_at?: string;
           estimated_minutes_snapshot?: number | null;
+          previous_last_completed_on?: string | null;
+          previous_snoozed_until?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["completions"]["Insert"]>;
         Relationships: [];

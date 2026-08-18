@@ -6,6 +6,7 @@ import {
   getCompletionsBetween,
   getMembers,
   getOpenTodos,
+  getTodosCompletedBetween,
 } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, formatFrenchWeekdayDate, formatFrenchWeekdayShort, startOfIsoWeek, todayIso } from "@/lib/dates";
@@ -23,7 +24,7 @@ export default async function SemainePage({ searchParams }: PageProps<"/semaine"
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const weekEnd = days[6];
 
-  const [tasks, doneInPeriod, members, todos] = await Promise.all([
+  const [tasks, doneInPeriod, members, todos, todosDoneInPeriod] = await Promise.all([
     getActiveTasks(supabase, member.householdId),
     // Classé par date RÉELLE de réalisation (pas la date prévue) : une tâche
     // validée aujourd'hui doit apparaître aujourd'hui, jamais à son échéance
@@ -31,6 +32,7 @@ export default async function SemainePage({ searchParams }: PageProps<"/semaine"
     getCompletionsBetween(supabase, member.householdId, weekStart, weekEnd),
     getMembers(supabase, member.householdId),
     getOpenTodos(supabase, member.householdId),
+    getTodosCompletedBetween(supabase, member.householdId, weekStart, weekEnd),
   ]);
 
   // Occurrence réelle (actionnable) + projections en aperçu pour les
@@ -46,8 +48,10 @@ export default async function SemainePage({ searchParams }: PageProps<"/semaine"
   }
 
   const doneByDay: Record<string, typeof doneInPeriod> = {};
+  const todosDoneByDay: Record<string, typeof todosDoneInPeriod> = {};
   for (const d of days) {
     doneByDay[d] = dedupeCompletionsByTask(doneInPeriod.filter((c) => c.completed_on === d));
+    todosDoneByDay[d] = todosDoneInPeriod.filter((t) => t.completed_on === d);
   }
 
   const moveTargets = days.map((d) => ({ iso: d, label: formatFrenchWeekdayShort(d) }));
@@ -90,6 +94,7 @@ export default async function SemainePage({ searchParams }: PageProps<"/semaine"
         days={days}
         occurrencesByDay={occurrencesByDay}
         doneByDay={doneByDay}
+        todosDoneByDay={todosDoneByDay}
         todos={todos}
         moveTargets={moveTargets}
         members={members.filter((m) => m.is_active)}

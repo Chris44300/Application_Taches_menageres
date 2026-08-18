@@ -1,17 +1,51 @@
 "use client";
 
-export const TASK_COMPLETED_EVENT = "task-completed";
+export const APP_FEEDBACK_EVENT = "app-feedback";
 
-export function celebrateTaskCompletion(taskName: string) {
-  window.dispatchEvent(
-    new CustomEvent(TASK_COMPLETED_EVENT, { detail: { taskName } })
-  );
+export interface AppFeedbackDetail {
+  emoji: string;
+  message: string;
+  subtext: string;
+}
 
-  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+const CELEBRATE_EMOJIS = ["🎉", "✨", "👏", "🙌", "💪"];
+
+function dispatchFeedback(
+  detail: AppFeedbackDetail,
+  { vibrate = true, sound = false }: { vibrate?: boolean; sound?: boolean } = {}
+) {
+  window.dispatchEvent(new CustomEvent(APP_FEEDBACK_EVENT, { detail }));
+  if (vibrate && typeof navigator !== "undefined" && "vibrate" in navigator) {
     navigator.vibrate(60);
   }
+  if (sound) playSuccessChime();
+}
 
-  playSuccessChime();
+export function celebrateTaskCompletion(taskName: string) {
+  const emoji = CELEBRATE_EMOJIS[Math.floor(Math.random() * CELEBRATE_EMOJIS.length)];
+  dispatchFeedback({ emoji, message: taskName, subtext: "Bien joué !" }, { sound: true });
+}
+
+export function announceUndo(taskName: string) {
+  dispatchFeedback({ emoji: "↩️", message: taskName, subtext: "Annulé" });
+}
+
+export function announceMove(taskName: string, dayLabel: string) {
+  dispatchFeedback({ emoji: "📅", message: taskName, subtext: `Déplacée à ${dayLabel}` });
+}
+
+export function announceAdded(taskName: string, dayLabel: string) {
+  dispatchFeedback({ emoji: "📌", message: taskName, subtext: `Ajoutée à ${dayLabel}` });
+}
+
+/**
+ * Confirme l'ajout d'un "To do" — utile notamment quand il est assigné à
+ * quelqu'un d'autre : avec le filtre par personne actif par défaut, il
+ * disparaîtrait sinon aussitôt de l'écran sans qu'on sache s'il a bien été
+ * enregistré.
+ */
+export function announceTodoCreated(taskName: string, forLabel: string) {
+  dispatchFeedback({ emoji: "📝", message: taskName, subtext: `Ajoutée pour ${forLabel}` });
 }
 
 /**

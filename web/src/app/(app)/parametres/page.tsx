@@ -1,4 +1,5 @@
 import { requireCurrentMember } from "@/lib/current-member";
+import { formatRecurrenceLabel } from "@/lib/recurrence";
 import { createClient } from "@/lib/supabase/server";
 import type { TaskWithRelations } from "@/lib/data";
 import { MemberBadge } from "../member-badge";
@@ -159,7 +160,7 @@ export default async function ParametresPage() {
               <summary className="cursor-pointer">
                 <span className="font-medium text-foreground">{task.name}</span>
                 <span className="ml-2 text-xs text-muted">
-                  {task.category?.name ?? "Sans catégorie"} · tous les {task.recurrence_days} j
+                  {task.category?.name ?? "Sans catégorie"} · {formatRecurrenceLabel(task.recurrence_days)}
                   {task.estimated_minutes ? ` · ${task.estimated_minutes} min` : ""}
                   {task.assignee && ` · ${task.assignee.display_name}`}
                   {!task.is_active && " · archivée"}
