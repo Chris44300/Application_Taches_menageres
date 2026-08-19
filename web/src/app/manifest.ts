@@ -7,7 +7,13 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Organisateur de tâches ménagères pour la maison",
     start_url: "/",
     display: "standalone",
-    background_color: "#f5f8fc",
+    // Fond de l'écran de démarrage uniquement (avant que l'appli ne soit
+    // chargée) — assorti au bleu dominant de la nouvelle icône pour que le
+    // carré de l'icône se fonde dans le fond plutôt que de trancher sur du
+    // blanc. `theme_color`, lui, reste le bleu pastel de l'appli : c'est
+    // lui qui teinte la barre d'état PENDANT l'usage, et doit rester
+    // cohérent avec l'interface claire de l'appli, pas avec l'icône.
+    background_color: "#2f6fef",
     theme_color: "#4f8fe0",
     lang: "fr",
     icons: [

@@ -13,6 +13,7 @@ import { DoneCard, type DoneItem } from "./done-card";
 import { matchesMemberFilter, PersonFilter, type FilterableMember } from "./person-filter";
 import { ProgressHeader } from "./progress-header";
 import { TaskCard } from "./task-card";
+import { TodoCard } from "./todo-card";
 import { TodoSection } from "./todo-section";
 
 type Completion = Database["public"]["Tables"]["completions"]["Row"];
@@ -63,6 +64,13 @@ export function TodayList({
   const openTodosFiltered = useMemo(
     () => openTodos.filter((t) => matchesMemberFilter(t.assignee_member_id, selectedMember)),
     [openTodos, selectedMember]
+  );
+  // Une To do datée pour aujourd'hui reste dans le menu déroulant ci-dessus
+  // (toutes les To do ouvertes, datées ou non) ET apparaît en plus ici,
+  // dans les actions du jour — même logique que dans la vue Semaine.
+  const todosDueToday = useMemo(
+    () => openTodosFiltered.filter((t) => t.due_date === today),
+    [openTodosFiltered, today]
   );
 
   const overdue = tasks.filter((t) => compareIsoDates(t.next_due_date, today) < 0);
@@ -143,6 +151,19 @@ export function TodayList({
                 />
               );
             })}
+          </div>
+        </section>
+      )}
+
+      {todosDueToday.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-todo">
+            To do du jour ({todosDueToday.length})
+          </h2>
+          <div className="space-y-3">
+            {todosDueToday.map((todo) => (
+              <TodoCard key={todo.id} todo={todo} currentMemberId={currentMemberId} />
+            ))}
           </div>
         </section>
       )}
