@@ -1,19 +1,31 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildDailySummary } from "@/lib/daily-summary";
-import { todayIso } from "@/lib/dates";
+import { parisHour, todayIso } from "@/lib/dates";
 import { sendPushToSubscription } from "@/lib/push-server";
 
+const TARGET_PARIS_HOUR = 8;
+
 /**
- * Déclenché une fois par jour par Vercel Cron (voir web/vercel.json).
- * Protégé par CRON_SECRET : sans le bon secret en en-tête, la requête est
- * rejetée. Utilise le client admin (voir src/lib/supabase/admin.ts) car
- * cette tâche n'a pas d'utilisateur connecté et doit lire tous les foyers.
+ * Déclenché DEUX fois par jour par Vercel Cron (voir web/vercel.json) —
+ * une fois à 6h UTC, une fois à 7h UTC. C'est volontaire : un cron Vercel
+ * tourne toujours en UTC, alors que l'heure de Paris passe de UTC+1
+ * (hiver) à UTC+2 (été) selon le changement d'heure. Plutôt que de coder
+ * en dur un seul horaire qui dériverait d'une heure la moitié de l'année,
+ * on déclenche aux deux horaires UTC candidats et on ne laisse cette
+ * fonction envoyer les notifications que lorsque l'heure réelle à Paris
+ * est bien 8h — l'autre passage de la journée ressort donc immédiatement
+ * en no-op (voir `skipped` ci-dessous).
  */
 export async function GET(request: NextRequest) {
   const secret = request.headers.get("authorization")?.replace("Bearer ", "");
   if (!process.env.CRON_SECRET || secret !== process.env.CRON_SECRET) {
     return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
+  }
+
+  const hour = parisHour();
+  if (hour !== TARGET_PARIS_HOUR) {
+    return NextResponse.json({ ok: true, skipped: true, parisHour: hour });
   }
 
   const supabase = createAdminClient();

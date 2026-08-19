@@ -49,9 +49,11 @@ export default async function SemainePage({ searchParams }: PageProps<"/semaine"
 
   const doneByDay: Record<string, typeof doneInPeriod> = {};
   const todosDoneByDay: Record<string, typeof todosDoneInPeriod> = {};
+  const todosDueByDay: Record<string, typeof todos> = {};
   for (const d of days) {
     doneByDay[d] = dedupeCompletionsByTask(doneInPeriod.filter((c) => c.completed_on === d));
     todosDoneByDay[d] = todosDoneInPeriod.filter((t) => t.completed_on === d);
+    todosDueByDay[d] = todos.filter((t) => t.due_date === d);
   }
 
   const moveTargets = days.map((d) => ({ iso: d, label: formatFrenchWeekdayShort(d) }));
@@ -95,6 +97,7 @@ export default async function SemainePage({ searchParams }: PageProps<"/semaine"
         occurrencesByDay={occurrencesByDay}
         doneByDay={doneByDay}
         todosDoneByDay={todosDoneByDay}
+        todosDueByDay={todosDueByDay}
         todos={todos}
         moveTargets={moveTargets}
         members={members.filter((m) => m.is_active)}

@@ -60,6 +60,14 @@ export function announceTodoCreated(taskName: string, forLabel: string) {
   dispatchFeedback({ emoji: "📝", message: taskName, subtext: `Ajoutée pour ${forLabel}` });
 }
 
+export function announceTodoDated(taskName: string, dayLabel: string) {
+  dispatchFeedback({ emoji: "📅", message: taskName, subtext: `Prévue le ${dayLabel}` });
+}
+
+export function announceTodoDateCleared(taskName: string) {
+  dispatchFeedback({ emoji: "📅", message: taskName, subtext: "Date retirée" });
+}
+
 /**
  * Petit son "ding" synthétisé (deux notes montantes), pour ne dépendre
  * d'aucun fichier audio externe. Silencieux si l'API n'est pas disponible

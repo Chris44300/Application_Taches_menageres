@@ -33,6 +33,21 @@ export function todayIso(now: Date = new Date()): IsoDate {
   return new Intl.DateTimeFormat("en-CA", { timeZone: HOUSEHOLD_TIME_ZONE }).format(now);
 }
 
+/**
+ * Heure locale (0-23) au foyer (fuseau Europe/Paris). Le décalage
+ * Paris/UTC change avec l'heure d'été (+1 en hiver, +2 en été) : un cron
+ * Vercel (toujours en UTC, sans notion de fuseau) ne peut donc pas viser
+ * "8h à Paris" toute l'année avec un seul horaire fixe. La stratégie
+ * retenue est de déclencher le cron à deux horaires UTC candidats (un par
+ * décalage possible) et de ne laisser passer que celui qui tombe
+ * effectivement sur 8h heure de Paris — voir `send-daily/route.ts`.
+ */
+export function parisHour(now: Date = new Date()): number {
+  return Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: HOUSEHOLD_TIME_ZONE, hour: "2-digit", hour12: false }).format(now)
+  );
+}
+
 /** Convertit un instant UTC en date calendaire "YYYY-MM-DD" (sans conversion de fuseau). */
 export function dateToIso(date: Date): IsoDate {
   const y = date.getUTCFullYear();

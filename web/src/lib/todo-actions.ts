@@ -39,6 +39,13 @@ export async function uncompleteTodo(todoId: string) {
   if (error) throw error;
 }
 
+/** Associe (ou retire, avec `date = null`) une date précise à une To do, après coup. */
+export async function setTodoDate(todoId: string, date: string | null) {
+  const supabase = createClient();
+  const { error } = await supabase.from("todos").update({ due_date: date }).eq("id", todoId);
+  if (error) throw error;
+}
+
 export async function deleteTodo(todoId: string) {
   const supabase = createClient();
   const { error } = await supabase.from("todos").delete().eq("id", todoId);

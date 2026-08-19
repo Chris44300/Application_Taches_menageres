@@ -12,7 +12,9 @@ import { CollapsibleSection } from "../collapsible-section";
 import { DoneCard, type DoneItem } from "../done-card";
 import { matchesMemberFilter, PersonFilter, type FilterableMember } from "../person-filter";
 import { PreviewOccurrenceCard } from "../preview-occurrence-card";
+import { WeekProgressHeader } from "../progress-header";
 import { TaskCard } from "../task-card";
+import { TodoCard } from "../todo-card";
 import { TodoSection } from "../todo-section";
 
 type Completion = Database["public"]["Tables"]["completions"]["Row"];
@@ -27,6 +29,7 @@ export function WeekList({
   occurrencesByDay,
   doneByDay,
   todosDoneByDay,
+  todosDueByDay,
   todos,
   moveTargets,
   members,
@@ -38,6 +41,7 @@ export function WeekList({
   occurrencesByDay: Record<string, Occurrence[]>;
   doneByDay: Record<string, Completion[]>;
   todosDoneByDay: Record<string, TodoWithRelations[]>;
+  todosDueByDay: Record<string, TodoWithRelations[]>;
   todos: TodoWithRelations[];
   moveTargets: { iso: string; label: string }[];
   members: FilterableMember[];
@@ -85,14 +89,47 @@ export function WeekList({
     return result;
   }, [todosDoneByDay, days, selectedMember]);
 
+  const filteredTodosDueByDay = useMemo(() => {
+    const result: Record<string, TodoWithRelations[]> = {};
+    for (const day of days) {
+      result[day] = (todosDueByDay[day] ?? []).filter((t) =>
+        matchesMemberFilter(t.assignee_member_id, selectedMember)
+      );
+    }
+    return result;
+  }, [todosDueByDay, days, selectedMember]);
+
   const openTodos = useMemo(
     () => todos.filter((t) => !t.is_done && matchesMemberFilter(t.assignee_member_id, selectedMember)),
     [todos, selectedMember]
   );
 
+  // Agrégat sur toute la semaine affichée (tâches récurrentes uniquement),
+  // pour le bandeau de progression en haut de l'écran.
+  const weekStats = useMemo(() => {
+    let doneCount = 0;
+    let pendingCount = 0;
+    let pendingMinutes = 0;
+    for (const day of days) {
+      doneCount += (filteredDoneByDay[day] ?? []).length;
+      const realTasks = (filteredOccurrencesByDay[day] ?? [])
+        .filter((o) => o.isReal)
+        .map((o) => o.task);
+      pendingCount += realTasks.length;
+      pendingMinutes += sumEstimatedMinutes(realTasks);
+    }
+    return { doneCount, pendingCount, pendingMinutes };
+  }, [days, filteredDoneByDay, filteredOccurrencesByDay]);
+
   return (
     <div>
       <PersonFilter members={members} selected={selectedMember} onChange={setSelectedMember} />
+
+      <WeekProgressHeader
+        doneCount={weekStats.doneCount}
+        pendingCount={weekStats.pendingCount}
+        pendingMinutes={weekStats.pendingMinutes}
+      />
 
       <div className="mb-5">
         <TodoSection
@@ -108,6 +145,7 @@ export function WeekList({
           const dayOccurrences = filteredOccurrencesByDay[day] ?? [];
           const dayDone = filteredDoneByDay[day] ?? [];
           const dayTodosDone = filteredTodosDoneByDay[day] ?? [];
+          const dayTodosDue = filteredTodosDueByDay[day] ?? [];
           const isToday = day === today;
           const dayLabel = formatFrenchWeekdayDate(day);
           const realTasks = dayOccurrences.filter((o) => o.isReal).map((o) => o.task);
@@ -152,7 +190,10 @@ export function WeekList({
                   <span className="text-xs text-muted">≈ {formatMinutes(minutes)}</span>
                 )}
               </div>
-              {realTasks.length === 0 && previewTasks.length === 0 && doneItems.length === 0 ? (
+              {realTasks.length === 0 &&
+              previewTasks.length === 0 &&
+              doneItems.length === 0 &&
+              dayTodosDue.length === 0 ? (
                 <p className="text-sm text-muted/70">Rien de prévu</p>
               ) : (
                 <div className="space-y-3">
@@ -164,6 +205,10 @@ export function WeekList({
                       moveTargets={targetsExcludingThisDay}
                       showPullToCurrentWeek={compareIsoDates(task.next_due_date, currentWeekEnd) > 0}
                     />
+                  ))}
+
+                  {dayTodosDue.map((todo) => (
+                    <TodoCard key={todo.id} todo={todo} currentMemberId={currentMemberId} />
                   ))}
 
                   <CollapsibleSection

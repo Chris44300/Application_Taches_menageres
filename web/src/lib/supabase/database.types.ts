@@ -186,6 +186,7 @@ export interface Database {
           is_done: boolean;
           completed_by_member_id: string | null;
           completed_on: string | null;
+          due_date: string | null;
           created_at: string;
         };
         Insert: {
@@ -197,6 +198,7 @@ export interface Database {
           is_done?: boolean;
           completed_by_member_id?: string | null;
           completed_on?: string | null;
+          due_date?: string | null;
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["todos"]["Insert"]>;
